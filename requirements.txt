@@ -1,0 +1,5 @@
+pandas
+ortools
+gspread
+google-auth
+flask
