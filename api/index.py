@@ -1,14 +1,33 @@
 import os
-import json
+import logging
 import pandas as pd
 import datetime
 import calendar
-import gspread
 from ortools.sat.python import cp_model
-from google.oauth2.service_account import Credentials
-from flask import Flask
+from flask import Flask, render_template_string
+
+from api.loader import SpreadsheetLoader
 
 app = Flask(__name__)
+
+SHIFT_TABLE_TEMPLATE = """
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Loaded Shifts</title>
+</head>
+<body>
+    <h3>Loaded Shifts</h3>
+    <table>
+        <tbody>
+            {{ shifts_table|safe }}
+        </tbody>
+    </table>
+    <p>{{ message }}</p>
+</body>
+</html>
+"""
 
 # --- CONSTANTS ---
 TOTAL_WARD_PAX = 20
@@ -21,9 +40,6 @@ SHIFT_CODES = ["A5", "N", "M"]
 
 # env secrets
 SHEET_ID = os.environ.get("SHEET_ID", "")
-GOOGLE_CREDS = os.environ.get("GOOGLE_CREDS", '''
-''')
-
 def solve_roster(staff_list, year, month, requests_df):
     num_days = calendar.monthrange(year, month)[1]
     model = cp_model.CpModel()
@@ -114,52 +130,43 @@ def solve_roster(staff_list, year, month, requests_df):
 
 @app.get("/")
 def generate_roster():
-        # 1. Setup Auth
-        # Note: Store your Service Account JSON string in an ENV VAR called 'GOOGLE_CREDS'
-        info = json.loads(GOOGLE_CREDS)
-        creds = Credentials.from_service_account_info(info, scopes=["https://www.googleapis.com/auth/spreadsheets"])
-        client = gspread.authorize(creds)
-        
-        # 2. Determine target month (Next month)
-        today = datetime.date.today()
-        target_date = today + datetime.timedelta(days=20)
-        year, month = target_date.year, target_date.month
+    # 1. Load request data
+    loader = SpreadsheetLoader()
+    staff_list = loader.load_staff()
+    shifts = loader.load_shifts()
+    config = loader.load_config()
 
-        # 3. Fetch data from Google Sheets
-        # Use Sheet ID from ENV VAR
-        sheet = client.open_by_key(SHEET_ID).worksheet("Requests")
-        requests_df = pd.DataFrame(sheet.get_all_records())
-        staff_names = requests_df['StaffName'].tolist()
+    logging.info(f"Loaded staff list: {staff_list['StaffName'].tolist()}")
+    logging.info(f"Loaded shifts data: {[str(s) for s in shifts]}")
+    logging.info(f"Loaded config data: {config.head()}") 
 
-        # 4. Generate Roster
-        result_df = solve_roster(staff_names, year, month, requests_df)
+    requests_df = loader.load_requests()
 
-        if result_df is not None:
-            # 5. Write the roster to a dedicated monthly tab.
-            spreadsheet = client.open_by_key(SHEET_ID)
-            sheet_title = f"Roster_{year}_{month}"
-            try:
-                out_sheet = spreadsheet.add_worksheet(
-                    title=sheet_title,
-                    rows=max(100, len(result_df) + 1),
-                    cols=len(result_df.columns),
-                )
-            except:
-                out_sheet = spreadsheet.worksheet(sheet_title)
+    # 2. Determine target month (Next month)
+    today = datetime.date.today()
+    target_date = today + datetime.timedelta(days=20)
+    year, month = target_date.year, target_date.month
 
-            day_columns = [str(day) for day in range(1, calendar.monthrange(year, month)[1] + 1)]
-            sheet_df = result_df[["StaffName", *day_columns, "TotalHours"]].copy()
-            sheet_df.columns = [
-                "Employee",
-                *[f"Day {day}" for day in day_columns],
-                "Total Hours",
-            ]
-            out_sheet.clear()
-            out_sheet.update(
-                [sheet_df.columns.tolist()] + sheet_df.values.tolist(),
-                "A1",
-            )
+    # 3. Determine staff from the request data
+    staff_names = requests_df['StaffName'].tolist()
 
-            return f"Roster for {month}/{year} generated.", 200
-        else:
-            return "Solver failed to find a solution.", 500
+    # 4. Generate Roster
+    result_df = solve_roster(staff_names, year, month, requests_df)
+
+    if result_df is not None:
+        # 5. Write the roster to a dedicated monthly tab.
+        loader.write_roster(result_df, year, month)
+
+        message = f"Roster for {month}/{year} generated."
+        return render_template_string(
+            SHIFT_TABLE_TEMPLATE,
+            shifts_table=shifts.to_html(index=False),
+            message=message,
+        ), 200
+    else:
+        message = "Solver failed to find a solution."
+        return render_template_string(
+            SHIFT_TABLE_TEMPLATE,
+            shifts_table=shifts.to_html(index=False),
+            message=message,
+        ), 500
