@@ -1,4 +1,9 @@
 .vercel
 .env*
 *.pyc
+__pycache__/
+myenv/
 .vscode
+*.docx
+*.xls
+*.xlsx
