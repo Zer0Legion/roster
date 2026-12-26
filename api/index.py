@@ -48,6 +48,7 @@ def health():
 
 @app.get("/")
 @app.get("/api")
+@app.get("/api/index.py")
 def generate_roster():
     try:
         year, month = _resolve_target_month(
