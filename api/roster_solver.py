@@ -1651,6 +1651,7 @@ def _solve_model(
 ):
     solver = cp_model.CpSolver()
     solver.parameters.max_time_in_seconds = max_time_seconds
+    # 8 workers enables CP-SAT's full portfolio (quick_restart, no_lp, and LNS subsolvers)
     solver.parameters.num_search_workers = 8
     if stop_after_first_solution:
         solver.parameters.stop_after_first_solution = True
@@ -1660,8 +1661,8 @@ def _solve_model(
 
 def _solve_ward_two_phase(
     context: RosterModelContext,
-    phase1_seconds: float = 15.0,
-    phase2_seconds: float = 4.0,
+    phase1_seconds: float = 45.0,
+    phase2_seconds: float = 5.0,
 ):
     """Phase 1: fast feasibility + slack/request optimization. Phase 2: hinted quality polish."""
     _apply_phase1_objective(context)
@@ -1957,7 +1958,7 @@ def solve_roster_detailed(
     for layer in layers:
         layer.apply_hard(full_context)
     solver, status = _solve_ward_two_phase(
-        full_context, phase1_seconds=15.0, phase2_seconds=4.0
+        full_context, phase1_seconds=45.0, phase2_seconds=5.0
     )
     if status in [cp_model.OPTIMAL, cp_model.FEASIBLE]:
         dataframe = _build_solution_dataframe(
@@ -1998,7 +1999,9 @@ def solve_roster_detailed(
 
         # Fast feasibility probe (no heavy objective during layer discovery)
         solver, status = _solve_model(
-            candidate.model, max_time_seconds=8.0, stop_after_first_solution=True
+            candidate.model,
+            max_time_seconds=20.0,
+            stop_after_first_solution=True,
         )
         if status in [cp_model.OPTIMAL, cp_model.FEASIBLE]:
             hard_accepted.append(layer.name)
@@ -2026,7 +2029,7 @@ def solve_roster_detailed(
             layer.apply_soft(soft_candidate)
             soft_solver, soft_status = _solve_model(
                 soft_candidate.model,
-                max_time_seconds=8.0,
+                max_time_seconds=20.0,
                 stop_after_first_solution=True,
             )
             if soft_status in [cp_model.OPTIMAL, cp_model.FEASIBLE]:
