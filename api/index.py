@@ -4,6 +4,7 @@ import os
 
 from flask import Flask, jsonify, request
 
+from api.fto_importer import parse_fto_excel
 from api.loader import SpreadsheetLoader
 from api.roster_solver import solve_roster, solve_roster_detailed
 from api.schema.shift import Shift
@@ -44,6 +45,60 @@ def _resolve_target_month(
 @app.get("/api/health")
 def health():
     return jsonify({"status": "ok"}), 200
+
+
+@app.post("/import-fto")
+@app.post("/api/import-fto")
+def import_fto_requests():
+    """Upload a WorkforceOptimizer / FTO .xls or .xlsx file and populate the Requests tab."""
+    uploaded = request.files.get("file")
+    if uploaded is None or not uploaded.filename:
+        return (
+            jsonify(
+                {
+                    "status": "error",
+                    "message": "Missing multipart file upload under form field 'file'.",
+                }
+            ),
+            400,
+        )
+
+    dry_run = request.args.get("dry_run", "").strip().lower() in {"1", "true", "yes"}
+    loader = SpreadsheetLoader()
+    config = loader.load_roster_config()
+    staff = loader.load_staff(default_hours_per_month=config.hours_target)
+    known_names = [s.name for s in staff]
+
+    try:
+        import_result = parse_fto_excel(
+            uploaded.read(),
+            known_staff_names=known_names,
+            filename=uploaded.filename,
+        )
+    except Exception as exc:
+        return (
+            jsonify({"status": "error", "message": f"Failed to parse FTO file: {exc}"}),
+            400,
+        )
+
+    if not dry_run:
+        loader.write_requests(import_result.requests_df)
+
+    return (
+        jsonify(
+            {
+                "status": "ok",
+                "dry_run": dry_run,
+                "message": (
+                    "Dry run parsed FTO requests (not written to Google Sheets)."
+                    if dry_run
+                    else "Imported FTO requests into the 'Requests' tab."
+                ),
+                **import_result.to_summary_dict(),
+            }
+        ),
+        200,
+    )
 
 
 @app.get("/")

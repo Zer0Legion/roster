@@ -228,6 +228,40 @@ class SpreadsheetLoader:
 		"""Load and parse the Config worksheet into a RosterConfig."""
 		return parse_config(self.load_config())
 
+	def write_requests(self, requests_df: pd.DataFrame):
+		"""Overwrite the Requests worksheet with normalized request rows."""
+		spreadsheet = self.client.open_by_key(self.sheet_id)
+		sheet_title = "Requests"
+		day_columns = [str(day) for day in range(1, 32)]
+		ordered_cols = ["Name of Staff", *day_columns]
+		out_df = requests_df.copy()
+		for col in ordered_cols:
+			if col not in out_df.columns:
+				out_df[col] = ""
+		out_df = out_df[ordered_cols].fillna("")
+
+		required_rows = max(100, len(out_df) + 1)
+		required_cols = len(ordered_cols)
+		try:
+			req_sheet = spreadsheet.worksheet(sheet_title)
+			if req_sheet.row_count < required_rows or req_sheet.col_count < required_cols:
+				req_sheet.resize(
+					rows=max(req_sheet.row_count, required_rows),
+					cols=max(req_sheet.col_count, required_cols),
+				)
+		except gspread.exceptions.WorksheetNotFound:
+			req_sheet = spreadsheet.add_worksheet(
+				title=sheet_title,
+				rows=required_rows,
+				cols=required_cols,
+			)
+
+		req_sheet.clear()
+		req_sheet.update(
+			[out_df.columns.tolist()] + out_df.values.tolist(),
+			"A1",
+		)
+
 	def write_roster(self, result_df, year, month):
 		"""Write a solved roster to its monthly worksheet."""
 		spreadsheet = self.client.open_by_key(self.sheet_id)
