@@ -210,7 +210,7 @@ class RealWardRosterSolveTest(unittest.TestCase):
             self.assertGreaterEqual(sum(s.is_rn for s in am_staff), 3, f"Day {day} AM RN < 3")
             self.assertGreaterEqual(len(pm_staff), 6, f"Day {day} PM < 6")
             self.assertGreaterEqual(sum(s.is_rn for s in pm_staff), 3, f"Day {day} PM RN < 3")
-            self.assertGreaterEqual(len(nd_staff), 3, f"Day {day} ND < 3")
+            self.assertGreaterEqual(len(nd_staff), 4, f"Day {day} ND < 4")
             self.assertLessEqual(len(nd_staff), 5, f"Day {day} ND > 5")
             self.assertGreaterEqual(sum(s.is_rn for s in nd_staff), 3, f"Day {day} ND RN < 3")
 

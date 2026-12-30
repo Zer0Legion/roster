@@ -719,7 +719,7 @@ def render_dashboard_html(
       <div class="kpi">
         <div class="kpi-label">Night Shift / Day</div>
         <div class="kpi-value" id="kpiNd">—</div>
-        <div class="kpi-sub">Target 3–5 (&ge; 3 RN)</div>
+        <div class="kpi-sub">Target 4–5 (ideal 5, &ge; 3 RN)</div>
       </div>
       <div class="kpi">
         <div class="kpi-label">Requests &amp; Anchors</div>
@@ -950,7 +950,7 @@ def render_dashboard_html(
       const footHtml =
         summaryRow("AM Count", amCnt, (v) => v >= 6) +
         summaryRow("PM Count", pmCnt, (v) => v >= 6) +
-        summaryRow("ND Count", ndCnt, (v) => v >= 3 && v <= 5);
+        summaryRow("ND Count", ndCnt, (v) => v >= 4 && v <= 5);
 
       rosterContainer.innerHTML =
         '<div class="table-wrap"><table class="roster-table">' +

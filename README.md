@@ -58,7 +58,7 @@ requirements.txt    # Python dependencies (ortools, pandas, gspread, flask, xlrd
 | 1 | `daily` | Mandatory | 1 shift/day; high-priority fixed anchors (`AL2`, `ML2`, `TL`, `TL2`, `CCL2`, `PH` at 8h paid, excluded from ward headcount; `Z` unavailable at 0h); 2-night block structure; no orphan last-day night. |
 | 2 | `night_recovery` | Mandatory | `NL12, NL12 → SD → DO / RD`; `SD` restricted to post-night sleep days (plus Day 1 carryover `SD →` Day 2 `DO / RD`). |
 | 3 | `monthly_hours` | Mandatory | Paid hours (`SHIFT` + paid anchors) within `[target - variance, target]` (never >160h general, never >128h Jan; scaled for `Z` days). |
-| 4 | `ward_staffing` | Mandatory | Non-probation staff: AM `6–14` (≥3 RN), PM `6–14` (≥3 RN), ND `3–5` (≥3 RN). |
+| 4 | `ward_staffing` | Mandatory | Non-probation staff: AM `6–14` (≥3 RN), PM `6–14` (≥3 RN), ND `4–5` (target 5, ≥3 RN). |
 | 5 | `skill_mix` | Mandatory | Per shift (AM, PM, ND): ≥1 SSN+, ≥1 Chinese-speaking, ≥1 Paeds-enabled, ≥1 PICC, ≥1 HLIP. |
 | 6 | `staff_restrictions` | Soft-degradable | Komalatha (AM/ND only), Jan (Fri–Sun off, Fri may be `SD`, ≤128h), Christina (no weekend PM), Babylyn (≤2 ND cycles), Wei Loon (≤3 PM, ≤1 ND cycle; soft fallback allows documented 2nd ND cycle / 4th PM first), all staff ≤3 ND cycles. |
 | 7 | `weekly_off` | Soft-degradable | ≥2 off days per full Mon–Sun week, ≥1 off day in partial boundary weeks ≥4 days, ≥8 off days/month, max 6 consecutive work days. |

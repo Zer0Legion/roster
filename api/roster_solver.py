@@ -77,6 +77,11 @@ class RosterModelContext:
     ward_mode: bool = False
     occasional_shift_ids: tuple[str, ...] = ("A1", "A10")
     request_priority_higher_is_more_important: bool = True
+    min_am_staff: int = 6
+    min_pm_staff: int = 6
+    min_nd_staff: int = 4
+    max_nd_staff: int = 5
+    min_rn_per_shift: int = 3
 
     @property
     def anchor_shifts(self) -> list[str]:
@@ -447,6 +452,11 @@ def _create_model_context(
     ward_mode: bool = False,
     occasional_shift_ids: tuple[str, ...] = ("A1", "A10"),
     request_priority_higher_is_more_important: bool = True,
+    min_am_staff: int = 6,
+    min_pm_staff: int = 6,
+    min_nd_staff: int = 4,
+    max_nd_staff: int = 5,
+    min_rn_per_shift: int = 3,
 ) -> RosterModelContext:
     (
         shift_hours,
@@ -511,6 +521,11 @@ def _create_model_context(
         ward_mode=ward_mode,
         occasional_shift_ids=tuple(occasional_shift_ids),
         request_priority_higher_is_more_important=request_priority_higher_is_more_important,
+        min_am_staff=min_am_staff,
+        min_pm_staff=min_pm_staff,
+        min_nd_staff=min_nd_staff,
+        max_nd_staff=max_nd_staff,
+        min_rn_per_shift=min_rn_per_shift,
     )
 
 
@@ -702,8 +717,8 @@ def _apply_ward_staffing_group(context: RosterModelContext):
         return False
 
     rn_staff = [p for p in countable if getattr(p, "is_rn", False)]
-    min_rn_am_pm = min(3, len(rn_staff))
-    min_rn_nd = min(3, len(rn_staff))
+    min_rn_am_pm = min(context.min_rn_per_shift, len(rn_staff))
+    min_rn_nd = min(context.min_rn_per_shift, len(rn_staff))
 
     for day in range(1, context.num_days + 1):
         if context.am_shifts:
@@ -712,7 +727,7 @@ def _apply_ward_staffing_group(context: RosterModelContext):
                 for p in countable
                 for sid in context.am_shifts
             )
-            context.model.add(am_total >= 6)
+            context.model.add(am_total >= context.min_am_staff)
             if len(countable) >= 18:
                 context.model.add(am_total <= 14)
             if min_rn_am_pm > 0:
@@ -729,7 +744,7 @@ def _apply_ward_staffing_group(context: RosterModelContext):
                 for p in countable
                 for sid in context.pm_shifts
             )
-            context.model.add(pm_total >= 6)
+            context.model.add(pm_total >= context.min_pm_staff)
             if len(countable) >= 18:
                 context.model.add(pm_total <= 14)
             if min_rn_am_pm > 0:
@@ -745,8 +760,8 @@ def _apply_ward_staffing_group(context: RosterModelContext):
                 context.shifts_map[(_staff_key(p), day, context.night_shift_id)]
                 for p in countable
             )
-            context.model.add(nd_total >= 3)
-            context.model.add(nd_total <= 5)
+            context.model.add(nd_total >= context.min_nd_staff)
+            context.model.add(nd_total <= context.max_nd_staff)
             if min_rn_nd > 0:
                 nd_rn = sum(
                     context.shifts_map[(_staff_key(p), day, context.night_shift_id)]
@@ -1782,7 +1797,7 @@ def _ward_constraint_layers() -> list[ConstraintLayer]:
         ConstraintLayer("daily", 1, True, _apply_daily_group, None, "1 shift/day, leave/training/PH anchors, 2-night blocks"),
         ConstraintLayer("night_recovery", 2, True, _apply_night_recovery_group, None, "Post-night SD + DO/RD recovery"),
         ConstraintLayer("monthly_hours", 3, True, _apply_monthly_hours_group, None, "Monthly hours limits (160h general, 128h Jan)"),
-        ConstraintLayer("ward_staffing", 4, True, _apply_ward_staffing_group, None, "Daily AM/PM >= 6 (>= 3 RN), ND 3-5 (>= 3 RN)"),
+        ConstraintLayer("ward_staffing", 4, True, _apply_ward_staffing_group, None, "Daily AM/PM >= 6 (>= 3 RN), ND 4-5 (>= 3 RN)"),
         ConstraintLayer("skill_mix", 5, True, _apply_skill_mix_group, None, "Per-shift SSN+, Chinese, Paeds, PICC, HLIP coverage"),
         ConstraintLayer("staff_restrictions", 6, False, _apply_staff_restrictions_hard, _apply_staff_restrictions_soft, "Individual staff shift/off/ND caps"),
         ConstraintLayer("weekly_off", 7, False, _apply_weekly_off_hard, _apply_weekly_off_soft, ">= 2 off/week, >= 8 off/month, max 6 consecutive work days"),
@@ -1881,6 +1896,11 @@ def solve_roster_detailed(
         if config is not None
         else True
     )
+    min_am_staff = config.min_am_staff if config is not None else 6
+    min_pm_staff = config.min_pm_staff if config is not None else 6
+    min_nd_staff = config.min_nd_staff if config is not None else 4
+    max_nd_staff = config.max_nd_staff if config is not None else 5
+    min_rn_per_shift = config.min_rn_per_shift if config is not None else 3
 
     def _new_context(for_ward: bool) -> RosterModelContext:
         return _create_model_context(
@@ -1895,6 +1915,11 @@ def solve_roster_detailed(
             ward_mode=for_ward,
             occasional_shift_ids=occasional_shift_ids,
             request_priority_higher_is_more_important=higher_prio_wins,
+            min_am_staff=min_am_staff,
+            min_pm_staff=min_pm_staff,
+            min_nd_staff=min_nd_staff,
+            max_nd_staff=max_nd_staff,
+            min_rn_per_shift=min_rn_per_shift,
         )
 
     # Legacy 3-group path for minimal non-ward unit tests

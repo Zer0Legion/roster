@@ -46,8 +46,13 @@ DEFAULT_OCCASIONAL_SHIFT_IDS: tuple[str, ...] = ("A1", "A10")
 
 @dataclass
 class RosterConfig:
-	min_staff_per_shift: int = 3
-	max_staff_per_shift: int = 6
+	min_staff_per_shift: int = 6
+	max_staff_per_shift: int = 14
+	min_am_staff: int = 6
+	min_pm_staff: int = 6
+	min_nd_staff: int = 4
+	max_nd_staff: int = 5
+	min_rn_per_shift: int = 3
 	hours_target: float = 160.0
 	hours_variance: float = 5.0
 	# Reversible shift-preference configuration (set prefer_standard_shifts=False or occasional_shift_ids=() to revert)
@@ -106,8 +111,13 @@ def parse_config(config_df: pd.DataFrame | None) -> RosterConfig:
 	)
 
 	return RosterConfig(
-		min_staff_per_shift=_int_val("Minimum staff per shift", 3),
-		max_staff_per_shift=_int_val("Maximum staff per shift", 6),
+		min_staff_per_shift=_int_val("Minimum staff per shift", 6),
+		max_staff_per_shift=_int_val("Maximum staff per shift", 14),
+		min_am_staff=_int_val("Minimum AM staff", 6),
+		min_pm_staff=_int_val("Minimum PM staff", 6),
+		min_nd_staff=_int_val("Minimum ND staff", 4),
+		max_nd_staff=_int_val("Maximum ND staff", 5),
+		min_rn_per_shift=_int_val("Minimum RN per shift", 3),
 		hours_target=_float_val("Hours target", 160.0),
 		hours_variance=_float_val("Hours variance", 5.0),
 		prefer_standard_shifts=_parse_optional_bool(row.get("Prefer standard shifts"), True),
