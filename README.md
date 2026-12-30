@@ -1,151 +1,106 @@
-# Ward 62 Nurse Roster Scheduler
+# Ward 62 Nurse Roster Planner — User Guide
 
-Automated monthly nurse rostering API and Google Sheets integration for Ward 62, built with **Flask**, **Google OR-Tools (CP-SAT)**, and **Vercel**.
+Welcome! This tool automatically creates the monthly duty roster for **Ward 62** and saves it straight into the **staff_roster** Google Sheet.
 
----
-
-## 1. Current State of the Project
-
-### Deployment & Infrastructure
-- **Live Vercel URL**: `https://roster-three-blush.vercel.app` (protected by Vercel SSO / Authentication; auto-deploys from `main`)
-- **Cron Schedule**: Monthly automatic trigger on the 1st of each month (`0 0 1 * *` → `GET /api`) defined in `vercel.json`.
-- **Google Sheet Backend**: Connected via `SHEET_ID` and `GOOGLE_CREDS` (service account JSON) in Vercel production environment variables and locally in `api/.env`.
-- **Verified Live Output**: `Roster_2027_01` was generated and written live to `staff_roster` with all 13 constraint layers enforced hard and 0 violations.
-
-### Repository Layout
-```text
-api/
-  index.py          # Flask endpoints: / (UI), /health, /api, /api/roster, POST /api/import-fto
-  ui.py             # Self-contained Ward 62 Roster web dashboard UI
-  loader.py         # Google Sheets loader/writer + RosterConfig parser
-  roster_solver.py  # 13-layer priority-ordered CP-SAT incremental solver
-  fto_importer.py   # WorkforceOptimizer / FTO Excel (.xls/.xlsx) importer + CLI
-  schema/
-    shift.py        # Shift model, ShiftKind (NIGHT/RECOVERY/REGULAR), ShiftPeriod
-    staff.py        # Staff model, StaffRank (RN/EN/SSN+/HCA/BCA), bool & hours parsing
-tests/
-  test_solve_roster.py     # Core solver regression tests
-  test_ward_constraints.py # Real 42-staff ward constraint & soft-degradation tests
-  test_fto_importer.py     # FTO Excel importer & end-to-end Nov 2026 tests
-vercel.json         # Monthly cron configuration
-requirements.txt    # Python dependencies (ortools, pandas, gspread, flask, xlrd, openpyxl)
-```
-
-### Google Sheet Tabs (`staff_roster`)
-| Tab | Purpose |
-|---|---|
-| `Staff List` | Ward staff directory (S/N, Name, Designation, skills: Chinese-speaking, Clinical Instructor, PICC, GRN, HLIP, Paeds enabled, optional `Hours per month`, optional `Probation`). Blank `Hours per month` defaults to `Config`'s `Hours target` (160h); Jan is set to `128`. |
-| `Shifts` | Shift codes (`A1`, `A5`, `A8`, `A10`, `P2`, `P7`, `NL12`, `TL`, `AL2`, `SD`, `DO / RD`). Raw start→end spans are used (meal breaks are not deducted). `NL12` and `SD` are automatically recognized as `NIGHT` and `RECOVERY` even without a `Kind` column. |
-| `Config` | Solver settings (`Minimum staff per shift`, `Maximum staff per shift`, `Hours target`, `Hours variance`). Also supports optional override columns: `Prefer standard shifts`, `Occasional shifts`, `Layer order`, `Disabled layers`, `Mandatory layers`, `Higher request priority wins`. |
-| `Requests` | Monthly per-staff requests (`Name of Staff`, days `1`–`31`). Supports high-priority fixed anchors (`AL2`, `ML2`, `TL`, `TL2`, `CCL2`, `PH`, `Z`) and soft requests (`A8`, `P2`, `OFF:5`, `N:1`, etc.). Can be populated manually or via the FTO Excel importer. |
-| `Roster_YYYY_MM` | Generated monthly roster tab written automatically by the solver (e.g., `Roster_2027_01`). |
+**Website:** https://roster-three-blush.vercel.app/
 
 ---
 
-## 2. Incremental Solver Architecture (13 Priority Layers)
+## How to Generate a Monthly Roster (Step-by-Step)
 
-`api/roster_solver.py` uses a **2-phase hinted CP-SAT solver** with an **incremental skip-and-degrade fallback**:
+### Step 1 — Prepare Staff Requests (Choose One Method)
 
-1. **Fast Full-Hard Path**: Attempts all 13 layers as hard constraints in one 2-phase hinted solve (Phase 1: feasibility + requests; Phase 2: quality polish for `ND = 5`, EN spread across shifts, fair night cycles, balanced AM/PM peaks, and hours close to target).
-2. **Incremental Skip-and-Degrade Fallback** (if an over-constrained request set conflicts):
-   - Probes layers in priority order (`1 → 13`).
-   - Mandatory layers (`1–5`) halt with an exact failure report if infeasible.
-   - Optional layers (`6–13`) **soft-degrade individually** using minimum-violation slack variables, log themselves in `relaxed_groups`, and **continue enforcing all remaining lower-priority layers hard**.
-   - Runs **lexicographic optimization**: minimizes total slack first, locks `total_slack <= best_min_slack`, then polishes requests and balance. Exact per-staff/per-day breaches are returned in `violations`.
+**Option A: Upload directly from FTO Excel (Fastest)**
+1. Export the staff requests Excel file from FTO (for example, `Staff_Request (2 - 29 Nov).xls`).
+2. Open https://roster-three-blush.vercel.app/.
+3. Under **Step 1 — Upload Staff Requests (FTO Excel)**, drag and drop the Excel file into the box (or click **Browse**).
+4. Click **Check File First** to see how many staff, leave days, and shift requests were read.
+   - If a nurse is not on Ward 62's `Staff List` tab, their name will be listed under *Not on Ward 62 list* and safely skipped.
+   - Minor name differences (like `Toh Junzhe` vs `Toh Junzhe Michael`) are matched automatically.
+5. Click **Upload to Requests Sheet** to fill in the `Requests` tab in Google Sheets.
 
-| Priority | Layer | Mode | Rules Enforced |
-|---:|---|---|---|
-| 1 | `daily` | Mandatory | 1 shift/day; high-priority fixed anchors (`AL2`, `ML2`, `TL`, `TL2`, `CCL2`, `PH` at 8h paid, excluded from ward headcount; `Z` unavailable at 0h); 2-night block structure; no orphan last-day night. |
-| 2 | `night_recovery` | Mandatory | `NL12, NL12 → SD → DO / RD`; `SD` restricted to post-night sleep days (plus Day 1 carryover `SD →` Day 2 `DO / RD`). |
-| 3 | `monthly_hours` | Mandatory | Paid hours (`SHIFT` + paid anchors) within `[target - variance, target]` (never >160h general, never >128h Jan; scaled for `Z` days). |
-| 4 | `ward_staffing` | Mandatory | Non-probation staff: AM `6–14` (≥3 RN), PM `6–14` (≥3 RN), ND `4–5` (target 5, ≥3 RN). |
-| 5 | `skill_mix` | Mandatory | Per shift (AM, PM, ND): ≥1 SSN+, ≥1 Chinese-speaking, ≥1 Paeds-enabled, ≥1 PICC, ≥1 HLIP. |
-| 6 | `staff_restrictions` | Soft-degradable | Komalatha (AM/ND only), Jan (Fri–Sun off, Fri may be `SD`, ≤128h), Christina (no weekend PM), Babylyn (≤2 ND cycles), Wei Loon (≤3 PM, ≤1 ND cycle; soft fallback allows documented 2nd ND cycle / 4th PM first), all staff ≤3 ND cycles. |
-| 7 | `weekly_off` | Soft-degradable | ≥2 off days per full Mon–Sun week, ≥1 off day in partial boundary weeks ≥4 days, ≥8 off days/month, max 6 consecutive work days. |
-| 8 | `weekend_off` | Soft-degradable | ≥2 full weekends (`Sat + Sun`) off per roster. |
-| 9 | `post_leave_no_nd` | Soft-degradable | No `NL12` immediately after returning from `AL2` or `ML2` (including across 1–3 intervening off days). |
-| 10 | `post_nd_pm` | Soft-degradable | No AM/ND on `d+4` post-ND (or Day 3 after carryover Day 1 `SD`), exempting Komalatha & Christina weekends. |
-| 11 | `no_pm_to_am` | Soft-degradable | No PM → AM turnaround. |
-| 12 | `preceptor_pairing` | Soft-degradable | Louise & Nabillah paired ≥3 days/full week with Alicia (falls back to other Clinical Instructors if Alicia is on leave). |
-| 13 | `prefer_standard_shifts` | Soft-degradable (reversible) | Keeps `A1` and `A10` request-only while preferring standard shifts (`A5`, `A8`, `P2`, `P7`). Easily reverted by setting `Prefer standard shifts = No` in `Config` or `RosterConfig(prefer_standard_shifts=False)`. |
+**Option B: Type requests directly in Google Sheets**
+1. Click **Open Google Sheet** at the top-right of the website.
+2. Open the **`Requests`** tab and type each nurse's leave or shift requests under the day number (`1` to `31`).
+   - Approved leave & training codes (`AL2`, `ML2`, `TL`, `TL2`, `CCL2`, `PH`) are locked in first, and the roster is built around them.
+   - Shift or off-day requests (`A8`, `P2`, `OFF`, `NL12`, etc.) are honoured as much as possible while keeping the ward safely staffed.
 
 ---
 
-## 3. FTO / WorkforceOptimizer Excel Importer
-
-`api/fto_importer.py` parses raw WorkforceOptimizer `.xls` / `.xlsx` exports (such as `Staff_Request (2 - 29 Nov).xls`):
-- Handles multi-page repeated headers (`S/N | Grade | Name | Points | <days>`).
-- Strips WorkforceOptimizer shifted-digit footnote markers (`)!@#$%^&*(`) while preserving shift codes, priority suffixes (`OFF:5`, `A8:1`), and fixed anchors (`AL2`, `ML2`, `TL`, `TL2`, `CCL2`, `PH`, `Z`).
-- Matches staff names against `Staff List` (handling missing middle/English names, punctuation, and minor spelling typos) and reports `name_mappings` and `unmatched_staff`.
-- Verified end-to-end on the real Nov 2026 export: 42/42 ward staff matched, 156 fixed anchors + 189 soft requests imported, solved all 13 layers hard in ~8.7s with 178/189 (94.2%) soft requests honored.
-
----
-
-## 4. How to Try 1x Roster Scheduling Live
-
-### Option A: Against the Live Vercel Deployment (Recommended)
-
-Because the deployment is protected by Vercel SSO, use `vercel curl` (`vc curl`) from your terminal (or open the URL while signed into Vercel in your browser).
-
-#### Step 1 — Check API Health
-```powershell
-vc curl https://roster-three-blush.vercel.app/health
-```
-Expected: `{"status":"ok"}`.
-
-#### Step 2 — (Optional) Import an FTO Excel Export into `Requests`
-First preview with `dry_run=1` (parses and matches names without writing):
-```powershell
-vc curl "https://roster-three-blush.vercel.app/api/import-fto?dry_run=1" -X POST -F "file=@Staff_Request (2 - 29 Nov).xls"
-```
-When the `name_mappings` and `unmatched_staff` look good, write to the `Requests` tab:
-```powershell
-vc curl "https://roster-three-blush.vercel.app/api/import-fto" -X POST -F "file=@Staff_Request (2 - 29 Nov).xls"
-```
-
-#### Step 3 — Dry-Run the Roster Scheduler (No Write to Google Sheets)
-Specify `year` and `month` (omit them to default to next calendar month):
-```powershell
-vc curl "https://roster-three-blush.vercel.app/api?year=2027&month=1&dry_run=1"
-```
-Check the JSON response for:
-- `"status": "ok"`
-- `"applied_groups"` (layers enforced hard)
-- `"relaxed_groups"` & `"violations"` (empty when all layers pass hard)
-- `"summary"` (daily AM/PM/ND min/max headcounts & matched requests)
-
-#### Step 4 — Generate & Write the Live Roster Tab to Google Sheets
-Remove `dry_run=1`:
-```powershell
-vc curl "https://roster-three-blush.vercel.app/api?year=2027&month=1"
-```
-This creates/overwrites the **`Roster_2027_01`** tab in the `staff_roster` Google Sheet.
+### Step 2 — Preview a Draft Roster
+1. Under **Step 2 — Create or View Monthly Roster**, choose the **Month** and **Year** you want to plan.
+2. Click **Preview Draft** and wait about **15–35 seconds**.
+   - This creates a draft on screen **without changing anything in Google Sheets**.
+3. Review the draft on screen:
+   - **Summary cards** at the top show total staff scheduled, daily Morning / Afternoon / Night counts, and how many requests were honoured.
+   - **Ward Rules Check** shows green ticks for every ward rule that was met. If a very busy month required a small adjustment to fit everyone's leave, it will clearly tell you which rule was adjusted.
+   - **Bottom rows of the roster table** show the total **Morning (AM)**, **Afternoon (PM)**, and **Night (ND)** headcount for every day of the month (green = meets ward target).
+   - Use **Search nurse by name...** to quickly check any individual nurse's schedule.
 
 ---
 
-### Option B: Run Locally (Using `myenv` + `api/.env`)
+### Step 3 — Save the Roster to Google Sheets
+1. Once you are happy with the preview, click **Create & Save Roster**.
+2. Wait about **15–35 seconds** for the green confirmation message.
+3. Click **Open Google Sheet** — you will see a new tab named **`Roster_YYYY_MM`** (for example, `Roster_2027_01`) with everyone's shifts and total monthly hours.
+4. Any time you revisit the website later, you can pick a month and click **View Saved Roster** to view the saved Google Sheet tab instantly.
 
-Ensure `api/.env` contains `SHEET_ID` and `GOOGLE_CREDS`.
+---
 
-#### 1. Import an FTO Excel file via CLI
-```powershell
-# Preview (dry-run, connects to Staff List for name matching, does not write)
-.\myenv\Scripts\python.exe -m api.fto_importer "Staff_Request (2 - 29 Nov).xls"
+## Understanding the Shift Colours
 
-# Write normalized requests into the 'Requests' tab
-.\myenv\Scripts\python.exe -m api.fto_importer "Staff_Request (2 - 29 Nov).xls" --write
-```
+| Badge | Meaning | Typical Timing |
+|---|---|---|
+| **A5 / A8** (Blue) | Morning shift (AM) | `A5`: 7am–3pm · `A8`: 7am–4pm (`A1`/`A10` only used if requested) |
+| **P2 / P7** (Amber) | Afternoon shift (PM) | `P2`: 12pm–9pm · `P7`: 1pm–9pm |
+| **NL12** (Indigo) | Night shift (ND) | 8pm–8am (always in 2-night blocks) |
+| **SD** (Purple) | Sleep Day | Automatically placed the day after 2 night shifts |
+| **OFF** (Grey) | Day Off / Rest Day (`DO / RD`) | Automatically placed after `SD` and on rest days |
+| **AL2 / ML2 / TL / TL2 / CCL2 / PH** (Green) | Leave, Training, or Public Holiday | Counts as 8 hours paid; nurse is not counted in ward shift headcount |
+| **Z** (Red) | Unavailable / Attached out | 0 hours; nurse is not rostered on ward |
 
-#### 2. Run 1x Live Roster Solve via Local Flask Client
-```powershell
-# Dry-run against live Google Sheet (reads live tabs, solves, does NOT write)
-.\myenv\Scripts\python.exe -c "from api.index import app; r = app.test_client().get('/api?year=2027&month=1&dry_run=1'); print(r.status_code, r.get_data(as_text=True))"
+---
 
-# Live write to Google Sheet tab Roster_2027_01
-.\myenv\Scripts\python.exe -c "from api.index import app; r = app.test_client().get('/api?year=2027&month=1'); print(r.status_code, r.get_data(as_text=True))"
-```
+## Ward Rules Built Into the Planner
 
-#### 3. Run the Automated Test Suite
-```powershell
-.\myenv\Scripts\python.exe -m unittest discover -s tests -v
-```
+The planner checks these rules automatically every time a roster is created:
+
+1. **Daily Staffing Minimums**
+   - **Morning (AM):** at least **6 staff** (at least 3 RN)
+   - **Afternoon (PM):** at least **6 staff** (at least 3 RN)
+   - **Night (ND):** **4–5 staff** (aiming for 5, at least 3 RN)
+   - Probation staff (if marked in `Staff List`) are scheduled normally without being counted toward minimum headcount.
+2. **Skill Mix on Every Shift (AM, PM, and ND)**
+   - At least 1 SSN (or above), 1 Chinese-speaking nurse, 1 Paeds-enabled nurse, 1 PICC-trained nurse, and 1 HLIP-trained nurse (one nurse can cover multiple skills).
+3. **Night Shift & Rest Rules**
+   - Night shifts are always **2 nights in a row**, followed by **Sleep Day (`SD`)** and **Day Off (`DO / RD`)**, then a **PM shift** on return.
+   - Maximum **3 night cycles** per nurse per month.
+   - No night shift immediately after returning from Annual Leave (`AL2`) or Maternity Leave (`ML2`).
+   - No Afternoon (PM) shift immediately followed by a Morning (AM) shift the next day.
+4. **Weekly Rest & Weekends Off**
+   - At least **2 days off every week** and **8 days off per month**.
+   - No more than **6 working days in a row**.
+   - At least **2 full weekends (Saturday + Sunday) off** per month.
+5. **Working Hours**
+   - Up to **160 hours** per month for full-time staff (target 155–160h).
+   - Up to **128 hours** per month for Jan (target 123–128h).
+6. **Individual Staff Arrangements**
+   - **Komalatha:** Morning (AM) and Night (ND) shifts only (no PM).
+   - **Wei Loon:** Maximum 3 PM shifts and 1 night cycle (can expand to 2 night cycles only if strictly needed).
+   - **Jan:** Off every Friday, Saturday, and Sunday (Friday may be a Sleep Day after Wed–Thu nights); max 128 hours.
+   - **Babylyn:** Maximum 2 night cycles per month.
+   - **Christina:** No PM shifts on weekends (Saturday/Sunday).
+   - **Louise & Nabillah:** Paired on the same shift with **Alicia** (or another Clinical Instructor if Alicia is on leave) at least 3 days per week.
+
+---
+
+## Updating Staff or Ward Settings in Google Sheets
+
+You do not need any coding to update normal ward changes—just edit the Google Sheet tabs:
+- **New or leaving nurse / skill updates:** Edit the **`Staff List`** tab. Leave `Hours per month` blank for standard 160h, or type a number (e.g., `128`) for part-time hours.
+- **Monthly hour targets or shift minimums:** Edit the **`Config`** tab.
+- **Automatic monthly schedule:** The system also automatically prepares the next month's roster on the 1st of every month.
+
+---
+
+*For technical setup, code details, and developer commands, see [DEVELOPER_NOTES.md](DEVELOPER_NOTES.md).*

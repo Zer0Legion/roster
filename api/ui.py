@@ -37,7 +37,7 @@ def render_dashboard_html(
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Ward 62 — Nurse Roster Console</title>
+  <title>Ward 62 — Nurse Roster Planner</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
@@ -256,9 +256,22 @@ def render_dashboard_html(
     }}
 
     .card-subtitle {{
-      margin: 2px 0 0;
-      font-size: 0.8rem;
+      margin: 3px 0 0;
+      font-size: 0.82rem;
       color: var(--text-muted);
+      line-height: 1.4;
+    }}
+
+    .step-badge {{
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #f0fdfa;
+      color: var(--primary);
+      font-size: 0.72rem;
+      font-weight: 700;
+      margin-right: 6px;
+      vertical-align: middle;
     }}
 
     .form-row {{
@@ -405,7 +418,7 @@ def render_dashboard_html(
       color: var(--text-muted);
     }}
 
-    /* Constraint Pills */
+    /* Ward Rules Pills */
     .layers-bar {{
       display: flex;
       flex-wrap: wrap;
@@ -417,9 +430,9 @@ def render_dashboard_html(
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      padding: 4px 10px;
+      padding: 5px 11px;
       border-radius: 999px;
-      font-size: 0.75rem;
+      font-size: 0.76rem;
       font-weight: 600;
       border: 1px solid transparent;
     }}
@@ -609,9 +622,9 @@ def render_dashboard_html(
 
     .fto-summary {{
       margin-top: 10px;
-      font-size: 0.79rem;
+      font-size: 0.8rem;
       color: var(--text-muted);
-      line-height: 1.5;
+      line-height: 1.55;
       display: none;
       padding: 10px 12px;
       border-radius: 9px;
@@ -633,11 +646,11 @@ def render_dashboard_html(
         </div>
         <div>
           <h1>Ward 62 Nurse Roster</h1>
-          <p>13-Layer CP-SAT Incremental Scheduler &middot; Google Sheets Sync</p>
+          <p>Monthly Duty Roster Planner &middot; Connected to Google Sheets</p>
         </div>
       </div>
       <div class="topbar-actions">
-        <span class="status-dot-pill"><span class="dot"></span>API Connected</span>
+        <span class="status-dot-pill"><span class="dot"></span>Ready</span>
         {sheet_button_html}
       </div>
     </header>
@@ -646,8 +659,8 @@ def render_dashboard_html(
       <div class="card">
         <div class="card-header">
           <div>
-            <h2 class="card-title">Monthly Roster Controls</h2>
-            <p class="card-subtitle">Load an existing sheet tab, preview a dry-run solve, or write directly to Google Sheets.</p>
+            <h2 class="card-title"><span class="step-badge">Step 2</span>Create or View Monthly Roster</h2>
+            <p class="card-subtitle">Pick a month to view its saved roster, preview a draft first, or save a new roster straight to Google Sheets.</p>
           </div>
         </div>
         <div class="form-row">
@@ -672,17 +685,17 @@ def render_dashboard_html(
             <label for="yearInput">Year</label>
             <input id="yearInput" type="number" min="2024" max="2035" style="width: 96px;" />
           </div>
-          <button id="btnLoad" class="btn btn-secondary" type="button">Load Saved Tab</button>
-          <button id="btnDryRun" class="btn btn-ghost" type="button">Dry Run Preview</button>
-          <button id="btnGenerate" class="btn btn-primary" type="button">Generate &amp; Save</button>
+          <button id="btnLoad" class="btn btn-secondary" type="button">View Saved Roster</button>
+          <button id="btnDryRun" class="btn btn-ghost" type="button">Preview Draft</button>
+          <button id="btnGenerate" class="btn btn-primary" type="button">Create &amp; Save Roster</button>
         </div>
       </div>
 
       <div class="card">
         <div class="card-header">
           <div>
-            <h2 class="card-title">Import FTO / WorkforceOptimizer Excel</h2>
-            <p class="card-subtitle">Upload <code>.xls</code> or <code>.xlsx</code> requests to populate the <code>Requests</code> tab automatically.</p>
+            <h2 class="card-title"><span class="step-badge">Step 1</span>Upload Staff Requests (FTO Excel)</h2>
+            <p class="card-subtitle">Optional: upload the Excel file exported from FTO to fill in everyone's leave and shift requests automatically.</p>
           </div>
         </div>
         <label class="dropzone" id="dropzone" for="ftoFile">
@@ -691,8 +704,8 @@ def render_dashboard_html(
           <input id="ftoFile" type="file" accept=".xls,.xlsx" hidden />
         </label>
         <div class="form-row">
-          <button id="btnFtoDry" class="btn btn-secondary" type="button" disabled>Preview Import</button>
-          <button id="btnFtoWrite" class="btn btn-primary" type="button" disabled>Import to Requests Tab</button>
+          <button id="btnFtoDry" class="btn btn-secondary" type="button" disabled>Check File First</button>
+          <button id="btnFtoWrite" class="btn btn-primary" type="button" disabled>Upload to Requests Sheet</button>
         </div>
         <div id="ftoSummary" class="fto-summary"></div>
       </div>
@@ -707,22 +720,22 @@ def render_dashboard_html(
         <div class="kpi-sub" id="kpiTab">—</div>
       </div>
       <div class="kpi">
-        <div class="kpi-label">AM Shift / Day</div>
+        <div class="kpi-label">Morning (AM) / Day</div>
         <div class="kpi-value" id="kpiAm">—</div>
-        <div class="kpi-sub">Target &ge; 6 (&ge; 3 RN)</div>
+        <div class="kpi-sub">Min 6 staff (at least 3 RN)</div>
       </div>
       <div class="kpi">
-        <div class="kpi-label">PM Shift / Day</div>
+        <div class="kpi-label">Afternoon (PM) / Day</div>
         <div class="kpi-value" id="kpiPm">—</div>
-        <div class="kpi-sub">Target &ge; 6 (&ge; 3 RN)</div>
+        <div class="kpi-sub">Min 6 staff (at least 3 RN)</div>
       </div>
       <div class="kpi">
-        <div class="kpi-label">Night Shift / Day</div>
+        <div class="kpi-label">Night (ND) / Day</div>
         <div class="kpi-value" id="kpiNd">—</div>
-        <div class="kpi-sub">Target 4–5 (ideal 5, &ge; 3 RN)</div>
+        <div class="kpi-sub">4–5 staff (aiming for 5, min 3 RN)</div>
       </div>
       <div class="kpi">
-        <div class="kpi-label">Requests &amp; Anchors</div>
+        <div class="kpi-label">Requests Honoured</div>
         <div class="kpi-value" id="kpiReq">—</div>
         <div class="kpi-sub" id="kpiReqSub">—</div>
       </div>
@@ -731,34 +744,34 @@ def render_dashboard_html(
     <section class="card" id="layersCard" style="display: none; margin-bottom: 18px;">
       <div class="card-header" style="margin-bottom: 4px;">
         <div>
-          <h2 class="card-title">Constraint Layer Status</h2>
-          <p class="card-subtitle" id="layersSubtitle">All layers evaluated in priority order.</p>
+          <h2 class="card-title">Ward Rules Check</h2>
+          <p class="card-subtitle" id="layersSubtitle">All ward staffing, rest, and skill-mix rules checked automatically.</p>
         </div>
       </div>
       <div id="layersBar" class="layers-bar"></div>
-      <div id="violationsBox" style="margin-top: 10px; font-size: 0.8rem; color: var(--amber); display: none;"></div>
+      <div id="violationsBox" style="margin-top: 10px; font-size: 0.82rem; color: var(--amber); display: none;"></div>
     </section>
 
     <section class="card">
       <div class="roster-toolbar">
         <div>
-          <h2 class="card-title" id="rosterHeading">Roster Schedule</h2>
+          <h2 class="card-title" id="rosterHeading">Monthly Roster</h2>
           <div class="legend" style="margin-top: 6px;">
             <span class="legend-item"><span class="badge b-am">A5/A8</span> Morning</span>
             <span class="legend-item"><span class="badge b-pm">P2/P7</span> Afternoon</span>
             <span class="legend-item"><span class="badge b-nd">NL12</span> Night</span>
             <span class="legend-item"><span class="badge b-sd">SD</span> Sleep Day</span>
-            <span class="legend-item"><span class="badge b-off">DO/RD</span> Off</span>
+            <span class="legend-item"><span class="badge b-off">OFF</span> Day / Rest Off</span>
             <span class="legend-item"><span class="badge b-leave">AL2/TL</span> Leave / Training / PH</span>
           </div>
         </div>
-        <input id="searchStaff" type="search" placeholder="Filter staff by name..." style="width: 240px;" />
+        <input id="searchStaff" type="search" placeholder="Search nurse by name..." style="width: 240px;" />
       </div>
 
       <div id="rosterContainer">
         <div class="empty-state">
           <h3>Loading saved roster...</h3>
-          <p>Fetching the latest tab from Google Sheets, or click <strong>Dry Run Preview</strong> to solve a fresh schedule.</p>
+          <p>Checking Google Sheets for this month's saved roster. You can also click <strong>Preview Draft</strong> to create a new one.</p>
         </div>
       </div>
     </section>
@@ -770,6 +783,22 @@ def render_dashboard_html(
     const AM_CODES = new Set(["A1", "A5", "A8", "A10"]);
     const PM_CODES = new Set(["P2", "P7"]);
     const LEAVE_CODES = new Set(["AL", "AL2", "ML", "ML2", "TL", "TL2", "CCL", "CCL2", "PH"]);
+
+    const RULE_LABELS = {{
+      daily: "Daily Shifts & Approved Leave",
+      night_recovery: "2 Nights + Sleep Day + Off Day",
+      monthly_hours: "Monthly Hours Limit (160h / 128h)",
+      ward_staffing: "Daily Staffing & RN Minimums",
+      skill_mix: "Skill Mix (SSN, Chinese, Paeds, PICC, HLIP)",
+      staff_restrictions: "Individual Staff Arrangements",
+      weekly_off: "2 Days Off Each Week",
+      weekend_off: "At Least 2 Weekends Off",
+      post_leave_no_nd: "No Night Shift Right After Leave",
+      post_nd_pm: "PM Shift After Night Recovery",
+      no_pm_to_am: "No PM Followed by Morning Shift",
+      preceptor_pairing: "Preceptor Pairing (Louise & Nabillah)",
+      prefer_standard_shifts: "Standard Shifts Preferred (No Extra A1/A10)",
+    }};
 
     const monthSelect = document.getElementById("monthSelect");
     const yearInput = document.getElementById("yearInput");
@@ -791,6 +820,14 @@ def render_dashboard_html(
 
     monthSelect.value = String(BOOT.defaultMonth);
     yearInput.value = String(BOOT.defaultYear);
+
+    function monthLabel(monthNum) {{
+      return monthSelect.options[monthNum - 1]?.text || String(monthNum);
+    }}
+
+    function friendlyRule(code) {{
+      return RULE_LABELS[code] || code;
+    }}
 
     function setBanner(type, message, loading = false) {{
       banner.className = "banner show " + type;
@@ -843,21 +880,21 @@ def render_dashboard_html(
       card.style.display = "block";
       const pills = [];
       for (const g of payload.applied_groups || []) {{
-        pills.push('<span class="layer-pill hard">&#10003; ' + escapeHtml(g) + "</span>");
+        pills.push('<span class="layer-pill hard">&#10003; ' + escapeHtml(friendlyRule(g)) + "</span>");
       }}
       for (const g of payload.relaxed_groups || []) {{
-        pills.push('<span class="layer-pill soft">&#9888; ' + escapeHtml(g) + " (soft)</span>");
+        pills.push('<span class="layer-pill soft">&#9888; ' + escapeHtml(friendlyRule(g)) + " (adjusted slightly)</span>");
       }}
       for (const g of payload.skipped_groups || []) {{
-        pills.push('<span class="layer-pill fail">&#10005; ' + escapeHtml(g) + " (skipped)</span>");
+        pills.push('<span class="layer-pill fail">&#10005; ' + escapeHtml(friendlyRule(g)) + " (could not be applied)</span>");
       }}
       bar.innerHTML = pills.join("");
 
       const viols = payload.violations || [];
       if (viols.length > 0) {{
         vbox.style.display = "block";
-        vbox.innerHTML = "<strong>Relaxed constraint notes:</strong> " +
-          viols.map((v) => escapeHtml(v.detail) + " (" + v.amount + ")").join(" &middot; ");
+        vbox.innerHTML = "<strong>Adjustments made to fit all requests:</strong> " +
+          viols.map((v) => escapeHtml(v.detail)).join(" &middot; ");
       }} else {{
         vbox.style.display = "none";
       }}
@@ -876,18 +913,18 @@ def render_dashboard_html(
         document.getElementById("kpiReq").textContent =
           summary.soft_requests_matched + " / " + summary.soft_requests_total;
         document.getElementById("kpiReqSub").textContent =
-          (summary.fixed_assignments || 0) + " fixed leave/training anchors";
+          (summary.fixed_assignments || 0) + " leave, training & PH days locked in";
       }} else {{
         document.getElementById("kpiReq").textContent = "Saved";
-        document.getElementById("kpiReqSub").textContent = "Loaded directly from Sheets";
+        document.getElementById("kpiReqSub").textContent = "Loaded from Google Sheets";
       }}
     }}
 
     function renderRosterTable() {{
       if (!currentRoster || !currentRoster.rows || !currentRoster.rows.length) {{
         rosterContainer.innerHTML =
-          '<div class="empty-state"><h3>No roster loaded for this month</h3>' +
-          '<p>Click <strong>Dry Run Preview</strong> to solve a schedule or <strong>Generate &amp; Save</strong> to write a new tab.</p></div>';
+          '<div class="empty-state"><h3>No roster saved for this month yet</h3>' +
+          '<p>Click <strong>Preview Draft</strong> to try a schedule first, or <strong>Create &amp; Save Roster</strong> to save it to Google Sheets.</p></div>';
         return;
       }}
 
@@ -897,11 +934,10 @@ def render_dashboard_html(
         ? rows.filter((r) => r.name.toLowerCase().includes(filterText))
         : rows;
 
-      const monthName = monthSelect.options[month - 1]?.text || String(month);
       document.getElementById("rosterHeading").textContent =
-        monthName + " " + year + " (" + sheetTitle + ") — " + filteredRows.length + " staff";
+        monthLabel(month) + " " + year + " (" + sheetTitle + ") — " + filteredRows.length + " staff";
 
-      // Compute daily counts across ALL rows (not just filtered)
+      // Compute daily counts across ALL staff
       const amCnt = Array(numDays + 1).fill(0);
       const pmCnt = Array(numDays + 1).fill(0);
       const ndCnt = Array(numDays + 1).fill(0);
@@ -915,7 +951,7 @@ def render_dashboard_html(
       }}
 
       const isWknd = [];
-      let headCells = '<th class="col-name">Staff Member</th>';
+      let headCells = '<th class="col-name">Staff Name</th>';
       for (let d = 1; d <= numDays; d++) {{
         const dowIdx = new Date(year, month - 1, d).getDay();
         const wknd = dowIdx === 0 || dowIdx === 6;
@@ -923,7 +959,7 @@ def render_dashboard_html(
         headCells += '<th class="' + (wknd ? "wknd" : "") + '"><span class="day-num">' + d +
           '</span><span class="day-dow">' + DOW[dowIdx] + "</span></th>";
       }}
-      headCells += '<th class="col-hrs">Hours</th>';
+      headCells += '<th class="col-hrs">Total</th>';
 
       let bodyHtml = "";
       for (const r of filteredRows) {{
@@ -948,9 +984,9 @@ def render_dashboard_html(
       }}
 
       const footHtml =
-        summaryRow("AM Count", amCnt, (v) => v >= 6) +
-        summaryRow("PM Count", pmCnt, (v) => v >= 6) +
-        summaryRow("ND Count", ndCnt, (v) => v >= 4 && v <= 5);
+        summaryRow("Morning (AM)", amCnt, (v) => v >= 6) +
+        summaryRow("Afternoon (PM)", pmCnt, (v) => v >= 6) +
+        summaryRow("Night (ND)", ndCnt, (v) => v >= 4 && v <= 5);
 
       rosterContainer.innerHTML =
         '<div class="table-wrap"><table class="roster-table">' +
@@ -963,8 +999,9 @@ def render_dashboard_html(
     async function loadSavedTab(silent = false) {{
       const year = Number(yearInput.value);
       const month = Number(monthSelect.value);
+      const label = monthLabel(month) + " " + year;
       setBusy(true);
-      if (!silent) setBanner("info", "Loading saved tab Roster_" + year + "_" + String(month).padStart(2, "0") + "...", true);
+      if (!silent) setBanner("info", "Opening saved roster for " + label + "...", true);
       try {{
         const res = await fetch("/api/roster?year=" + year + "&month=" + month);
         const data = await res.json();
@@ -973,7 +1010,7 @@ def render_dashboard_html(
           renderRosterTable();
           document.getElementById("kpiGrid").style.display = "none";
           document.getElementById("layersCard").style.display = "none";
-          if (!silent) setBanner("warn", data.message || "No saved roster tab found for this month.");
+          if (!silent) setBanner("warn", "No saved roster found for " + label + " yet. Click Preview Draft or Create & Save Roster to make one.");
           else clearBanner();
           return;
         }}
@@ -987,9 +1024,9 @@ def render_dashboard_html(
         renderKpis(data.year, data.month, data.sheet_title, data.summary, "Saved in Sheets");
         document.getElementById("layersCard").style.display = "none";
         renderRosterTable();
-        setBanner("success", "Loaded saved tab " + data.sheet_title + " from Google Sheets.");
+        setBanner("success", "Showing saved roster for " + label + " (" + data.sheet_title + ").");
       }} catch (err) {{
-        setBanner("error", "Failed to load saved roster: " + err.message);
+        setBanner("error", "Could not load the saved roster right now. Please try again.");
       }} finally {{
         setBusy(false);
       }}
@@ -998,11 +1035,13 @@ def render_dashboard_html(
     async function runSolve(dryRun) {{
       const year = Number(yearInput.value);
       const month = Number(monthSelect.value);
+      const label = monthLabel(month) + " " + year;
       setBusy(true);
       setBanner(
         "info",
-        (dryRun ? "Running CP-SAT dry-run solve" : "Generating & writing roster to Google Sheets") +
-          " for " + year + "-" + String(month).padStart(2, "0") + " (usually ~15–35s)...",
+        (dryRun
+          ? "Preparing a draft roster for " + label + " (nothing will be saved yet, takes about 15–35 seconds)..."
+          : "Creating and saving the " + label + " roster to Google Sheets (takes about 15–35 seconds)..."),
         true
       );
       try {{
@@ -1011,7 +1050,7 @@ def render_dashboard_html(
         const data = await res.json();
         if (!res.ok) {{
           renderLayers(data);
-          setBanner("error", data.message || "Solver failed.");
+          setBanner("error", data.message || "Could not build a roster with the current requests. Please check for conflicting leave or shift requests.");
           return;
         }}
         currentRoster = {{
@@ -1026,13 +1065,18 @@ def render_dashboard_html(
           data.summary.month,
           data.sheet_title,
           data.summary,
-          dryRun ? "Dry Run Preview" : "Saved to Sheets"
+          dryRun ? "Draft Preview" : "Saved to Sheets"
         );
         renderLayers(data);
         renderRosterTable();
-        setBanner(dryRun ? "info" : "success", data.message);
+        setBanner(
+          dryRun ? "info" : "success",
+          dryRun
+            ? "Draft roster ready for " + label + " (preview only — click Create & Save Roster when you want to save it to Google Sheets)."
+            : "Saved the " + label + " roster to Google Sheets (tab: " + data.sheet_title + ")."
+        );
       }} catch (err) {{
-        setBanner("error", "Request failed: " + err.message);
+        setBanner("error", "Something went wrong while building the roster. Please try again.");
       }} finally {{
         setBusy(false);
       }}
@@ -1041,7 +1085,7 @@ def render_dashboard_html(
     async function runFtoImport(dryRun) {{
       if (!selectedFile) return;
       setBusy(true);
-      setBanner("info", (dryRun ? "Previewing" : "Importing") + " FTO file " + selectedFile.name + "...", true);
+      setBanner("info", (dryRun ? "Checking " : "Uploading ") + selectedFile.name + "...", true);
       try {{
         const form = new FormData();
         form.append("file", selectedFile);
@@ -1051,26 +1095,32 @@ def render_dashboard_html(
         }});
         const data = await res.json();
         if (!res.ok) {{
-          setBanner("error", data.message || "FTO import failed.");
+          setBanner("error", data.message || "Could not read that Excel file. Please check that it is an FTO Staff Request export.");
           return;
         }}
         const mappedCount = Object.keys(data.name_mappings || {{}}).length;
         const unmatched = (data.unmatched_staff || []).join(", ") || "None";
         ftoSummary.className = "fto-summary show";
         ftoSummary.innerHTML =
-          "<strong>Period:</strong> " + escapeHtml(data.period_label || "Detected") +
-          " &middot; <strong>Matched:</strong> " + data.matched_staff_count + "/" + data.total_fto_rows + " staff" +
-          "<br/><strong>Entries:</strong> " + data.anchor_entries + " fixed anchors + " + data.soft_request_entries + " soft requests" +
-          " &middot; <strong>Auto-mapped names:</strong> " + mappedCount +
-          "<br/><strong>Unmatched:</strong> " + escapeHtml(unmatched);
+          "<strong>Dates detected:</strong> " + escapeHtml(data.period_label || "Detected") +
+          " &middot; <strong>Staff matched:</strong> " + data.matched_staff_count + " of " + data.total_fto_rows +
+          "<br/><strong>Leave / Training / PH days:</strong> " + data.anchor_entries +
+          " &middot; <strong>Shift / Off requests:</strong> " + data.soft_request_entries +
+          "<br/><strong>Names matched automatically:</strong> " + mappedCount +
+          " &middot; <strong>Not on Ward 62 list:</strong> " + escapeHtml(unmatched);
 
         if (data.year && data.month) {{
           yearInput.value = String(data.year);
           monthSelect.value = String(data.month);
         }}
-        setBanner(dryRun ? "info" : "success", data.message);
+        setBanner(
+          dryRun ? "info" : "success",
+          dryRun
+            ? "File checked! Review the summary above, then click Upload to Requests Sheet when ready."
+            : "Uploaded staff requests to the Requests tab in Google Sheets. You can now click Preview Draft or Create & Save Roster."
+        );
       }} catch (err) {{
-        setBanner("error", "Upload failed: " + err.message);
+        setBanner("error", "Could not upload the file. Please try again.");
       }} finally {{
         setBusy(false);
       }}
@@ -1106,7 +1156,7 @@ def render_dashboard_html(
     btnFtoWrite.addEventListener("click", () => runFtoImport(false));
     searchStaff.addEventListener("input", renderRosterTable);
 
-    // Load any existing saved tab on initial open (no solver run / no writes!)
+    // Load any existing saved tab on initial open (no roster changes)
     loadSavedTab(true);
   </script>
 </body>
