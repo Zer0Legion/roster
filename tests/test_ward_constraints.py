@@ -484,6 +484,11 @@ class RealWardRosterSolveTest(unittest.TestCase):
 
     def test_flask_api_routes_dry_run_and_health(self):
         client = app.test_client()
+        home_resp = client.get("/")
+        self.assertEqual(home_resp.status_code, 200)
+        self.assertIn("text/html", home_resp.content_type)
+        self.assertIn("Ward 62 Nurse Roster", home_resp.get_data(as_text=True))
+
         health_resp = client.get("/health")
         self.assertEqual(health_resp.status_code, 200)
         self.assertEqual(health_resp.get_json(), {"status": "ok"})
@@ -496,14 +501,24 @@ class RealWardRosterSolveTest(unittest.TestCase):
         mock_loader.load_staff.return_value = staff
         mock_loader.load_shifts.return_value = shifts
         mock_loader.load_requests.return_value = requests_df
+        mock_loader.load_saved_roster.return_value = [
+            {"name": "Olive Baquiano Togonon", "days": {"1": "A8", "2": "P2"}, "total_hours": 160.0}
+        ]
 
         with patch("api.index.SpreadsheetLoader", return_value=mock_loader):
-            resp = client.get("/api?year=2027&month=1&dry_run=1")
+            saved_resp = client.get("/api/roster?year=2027&month=1")
+            self.assertEqual(saved_resp.status_code, 200)
+            saved_payload = saved_resp.get_json()
+            self.assertEqual(saved_payload["sheet_title"], "Roster_2027_01")
+            self.assertEqual(len(saved_payload["roster"]), 1)
+
+            resp = client.get("/api?year=2027&month=1&dry_run=1&include_roster=1")
             self.assertEqual(resp.status_code, 200)
             payload = resp.get_json()
             self.assertEqual(payload["status"], "ok")
             self.assertTrue(payload["dry_run"])
             self.assertIsNone(payload["failed_group"])
+            self.assertEqual(len(payload["roster"]), 42)
             mock_loader.write_roster.assert_not_called()
 
 

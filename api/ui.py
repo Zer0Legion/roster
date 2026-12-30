@@ -1,0 +1,1114 @@
+"""Self-contained HTML/CSS/JS dashboard for the Ward 62 Nurse Roster page."""
+
+from __future__ import annotations
+
+import json
+
+
+def render_dashboard_html(
+    default_year: int,
+    default_month: int,
+    sheet_id: str = "",
+) -> str:
+    sheet_url = (
+        f"https://docs.google.com/spreadsheets/d/{sheet_id}/edit"
+        if sheet_id
+        else ""
+    )
+    boot_config = json.dumps(
+        {
+            "defaultYear": default_year,
+            "defaultMonth": default_month,
+            "sheetUrl": sheet_url,
+        }
+    )
+
+    sheet_button_html = (
+        f'<a class="btn btn-ghost" href="{sheet_url}" target="_blank" rel="noopener noreferrer">'
+        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+        '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>'
+        "Open Google Sheet</a>"
+        if sheet_url
+        else ""
+    )
+
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ward 62 — Nurse Roster Console</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {{
+      --bg: #f4f7fb;
+      --surface: #ffffff;
+      --surface-subtle: #f8fafc;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --primary: #0f766e;
+      --primary-hover: #115e59;
+      --primary-soft: #ccfbf1;
+      --indigo: #4338ca;
+      --indigo-soft: #e0e7ff;
+      --amber: #b45309;
+      --amber-soft: #fef3c7;
+      --sky: #0369a1;
+      --sky-soft: #e0f2fe;
+      --violet: #6b21a8;
+      --violet-soft: #f3e8ff;
+      --emerald: #047857;
+      --emerald-soft: #d1fae5;
+      --rose: #be123c;
+      --rose-soft: #ffe4e6;
+      --slate-soft: #f1f5f9;
+      --radius: 14px;
+      --radius-sm: 9px;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.06);
+      --shadow-md: 0 4px 16px rgba(15, 23, 42, 0.06);
+    }}
+
+    * {{ box-sizing: border-box; }}
+
+    body {{
+      margin: 0;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background:
+        radial-gradient(circle at 0% 0%, rgba(15, 118, 110, 0.06), transparent 42%),
+        radial-gradient(circle at 100% 0%, rgba(67, 56, 202, 0.05), transparent 38%),
+        var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }}
+
+    .shell {{
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 24px 24px 48px;
+    }}
+
+    /* Header */
+    .topbar {{
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 22px;
+    }}
+
+    .brand {{
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }}
+
+    .brand-icon {{
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #0f766e, #0d9488);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 6px 16px rgba(15, 118, 110, 0.25);
+      flex-shrink: 0;
+    }}
+
+    .brand h1 {{
+      margin: 0;
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }}
+
+    .brand p {{
+      margin: 2px 0 0;
+      font-size: 0.86rem;
+      color: var(--text-muted);
+    }}
+
+    .topbar-actions {{
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }}
+
+    .status-dot-pill {{
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      box-shadow: var(--shadow-sm);
+    }}
+
+    .dot {{
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #10b981;
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18);
+    }}
+
+    /* Buttons */
+    .btn {{
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      border-radius: var(--radius-sm);
+      padding: 9px 15px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      border: 1px solid transparent;
+      text-decoration: none;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }}
+
+    .btn:disabled {{
+      opacity: 0.55;
+      cursor: not-allowed;
+    }}
+
+    .btn-primary {{
+      background: var(--primary);
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(15, 118, 110, 0.25);
+    }}
+
+    .btn-primary:hover:not(:disabled) {{
+      background: var(--primary-hover);
+      transform: translateY(-1px);
+    }}
+
+    .btn-secondary {{
+      background: var(--surface);
+      color: var(--text);
+      border-color: var(--border-strong);
+      box-shadow: var(--shadow-sm);
+    }}
+
+    .btn-secondary:hover:not(:disabled) {{
+      background: var(--surface-subtle);
+      border-color: #94a3b8;
+    }}
+
+    .btn-ghost {{
+      background: var(--surface);
+      color: var(--primary);
+      border-color: var(--border);
+      box-shadow: var(--shadow-sm);
+    }}
+
+    .btn-ghost:hover:not(:disabled) {{
+      background: #f0fdfa;
+      border-color: #99f6e4;
+    }}
+
+    /* Two-column workspace controls */
+    .controls-grid {{
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 18px;
+      margin-bottom: 18px;
+    }}
+
+    @media (max-width: 980px) {{
+      .controls-grid {{ grid-template-columns: 1fr; }}
+    }}
+
+    .card {{
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      box-shadow: var(--shadow-sm);
+    }}
+
+    .card-header {{
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }}
+
+    .card-title {{
+      margin: 0;
+      font-size: 0.96rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }}
+
+    .card-subtitle {{
+      margin: 2px 0 0;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }}
+
+    .form-row {{
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: 12px;
+    }}
+
+    .field {{
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }}
+
+    .field label {{
+      font-size: 0.74rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }}
+
+    select, input[type="number"], input[type="search"] {{
+      height: 38px;
+      padding: 0 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      font-family: inherit;
+      font-size: 0.88rem;
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }}
+
+    select:focus, input:focus {{
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12);
+    }}
+
+    /* FTO Dropzone */
+    .dropzone {{
+      border: 1.5px dashed var(--border-strong);
+      border-radius: 10px;
+      padding: 12px 14px;
+      background: var(--surface-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+      margin-bottom: 12px;
+    }}
+
+    .dropzone:hover, .dropzone.dragover {{
+      border-color: var(--primary);
+      background: #f0fdfa;
+    }}
+
+    .dropzone-label {{
+      font-size: 0.83rem;
+      color: var(--text-muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }}
+
+    .dropzone-label strong {{
+      color: var(--text);
+    }}
+
+    /* Banner */
+    .banner {{
+      display: none;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 12px 16px;
+      border-radius: 11px;
+      font-size: 0.86rem;
+      margin-bottom: 18px;
+      border: 1px solid transparent;
+    }}
+
+    .banner.show {{ display: flex; }}
+    .banner.info {{ background: var(--sky-soft); border-color: #bae6fd; color: #0c4a6e; }}
+    .banner.success {{ background: var(--emerald-soft); border-color: #a7f3d0; color: #065f46; }}
+    .banner.warn {{ background: var(--amber-soft); border-color: #fde68a; color: #78350f; }}
+    .banner.error {{ background: var(--rose-soft); border-color: #fecdd3; color: #881337; }}
+
+    .spinner {{
+      width: 16px;
+      height: 16px;
+      border: 2px solid currentColor;
+      border-right-color: transparent;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }}
+
+    @keyframes spin {{ to {{ transform: rotate(360deg); }} }}
+
+    /* KPI Strip */
+    .kpi-grid {{
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }}
+
+    @media (max-width: 900px) {{
+      .kpi-grid {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
+    }}
+
+    .kpi {{
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      box-shadow: var(--shadow-sm);
+    }}
+
+    .kpi-label {{
+      font-size: 0.73rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }}
+
+    .kpi-value {{
+      margin-top: 5px;
+      font-size: 1.3rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }}
+
+    .kpi-sub {{
+      margin-top: 2px;
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }}
+
+    /* Constraint Pills */
+    .layers-bar {{
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }}
+
+    .layer-pill {{
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      border: 1px solid transparent;
+    }}
+
+    .layer-pill.hard {{ background: #ecfdf5; color: #047857; border-color: #a7f3d0; }}
+    .layer-pill.soft {{ background: #fffbeb; color: #b45309; border-color: #fde68a; }}
+    .layer-pill.fail {{ background: #fff1f2; color: #be123c; border-color: #fecdd3; }}
+
+    /* Roster Table Card */
+    .roster-toolbar {{
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }}
+
+    .legend {{
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }}
+
+    .legend-item {{
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }}
+
+    .table-wrap {{
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface);
+      max-height: 70vh;
+      overflow-y: auto;
+    }}
+
+    table.roster-table {{
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 0.78rem;
+    }}
+
+    .roster-table th,
+    .roster-table td {{
+      padding: 6px 5px;
+      border-bottom: 1px solid #f1f5f9;
+      border-right: 1px solid #f1f5f9;
+      text-align: center;
+      white-space: nowrap;
+    }}
+
+    .roster-table thead th {{
+      position: sticky;
+      top: 0;
+      z-index: 3;
+      background: #f8fafc;
+      color: var(--text-muted);
+      font-weight: 600;
+      border-bottom: 1px solid var(--border);
+      padding: 8px 5px;
+    }}
+
+    .roster-table th.wknd,
+    .roster-table td.wknd {{
+      background-color: #f8fafc;
+    }}
+
+    .roster-table thead th.wknd {{
+      background-color: #eef2ff;
+      color: #4338ca;
+    }}
+
+    .roster-table th.col-name,
+    .roster-table td.col-name {{
+      position: sticky;
+      left: 0;
+      z-index: 2;
+      background: var(--surface);
+      text-align: left;
+      padding: 7px 14px;
+      min-width: 215px;
+      max-width: 240px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-weight: 600;
+      color: var(--text);
+      border-right: 1px solid var(--border);
+    }}
+
+    .roster-table thead th.col-name {{
+      z-index: 4;
+      background: #f8fafc;
+    }}
+
+    .roster-table th.col-hrs,
+    .roster-table td.col-hrs {{
+      position: sticky;
+      right: 0;
+      z-index: 2;
+      background: var(--surface);
+      font-family: "JetBrains Mono", monospace;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-left: 1px solid var(--border);
+      border-right: none;
+    }}
+
+    .roster-table thead th.col-hrs {{
+      z-index: 4;
+      background: #f8fafc;
+    }}
+
+    .roster-table tbody tr:hover td {{
+      background-color: #f0fdfa;
+    }}
+
+    .roster-table tbody tr:hover td.col-name,
+    .roster-table tbody tr:hover td.col-hrs {{
+      background-color: #f0fdfa;
+    }}
+
+    .roster-table tfoot td {{
+      position: sticky;
+      bottom: 0;
+      background: #f8fafc;
+      font-family: "JetBrains Mono", monospace;
+      font-weight: 700;
+      font-size: 0.74rem;
+      border-top: 1px solid var(--border);
+    }}
+
+    .roster-table tfoot td.col-name {{
+      font-family: "Inter", sans-serif;
+      background: #f8fafc;
+      color: var(--text-muted);
+    }}
+
+    .day-num {{ display: block; font-size: 0.82rem; font-weight: 700; color: var(--text); }}
+    .day-dow {{ display: block; font-size: 0.66rem; font-weight: 500; opacity: 0.85; }}
+
+    /* Shift Badges */
+    .badge {{
+      display: inline-block;
+      min-width: 38px;
+      padding: 3px 6px;
+      border-radius: 6px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }}
+
+    .b-am {{ background: var(--sky-soft); color: var(--sky); }}
+    .b-pm {{ background: var(--amber-soft); color: var(--amber); }}
+    .b-nd {{ background: var(--indigo-soft); color: var(--indigo); }}
+    .b-sd {{ background: var(--violet-soft); color: var(--violet); }}
+    .b-off {{ background: var(--slate-soft); color: #64748b; font-weight: 500; }}
+    .b-leave {{ background: var(--emerald-soft); color: var(--emerald); }}
+    .b-z {{ background: var(--rose-soft); color: var(--rose); }}
+
+    .cnt-ok {{ color: var(--emerald); }}
+    .cnt-bad {{ color: var(--rose); background: #fff1f2 !important; }}
+
+    .empty-state {{
+      text-align: center;
+      padding: 54px 20px;
+      color: var(--text-muted);
+    }}
+
+    .empty-state h3 {{
+      margin: 0 0 6px;
+      color: var(--text);
+      font-size: 1rem;
+    }}
+
+    .empty-state p {{
+      margin: 0;
+      font-size: 0.86rem;
+    }}
+
+    .fto-summary {{
+      margin-top: 10px;
+      font-size: 0.79rem;
+      color: var(--text-muted);
+      line-height: 1.5;
+      display: none;
+      padding: 10px 12px;
+      border-radius: 9px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+    }}
+
+    .fto-summary.show {{ display: block; }}
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="M9 16l2 2 4-4"/>
+          </svg>
+        </div>
+        <div>
+          <h1>Ward 62 Nurse Roster</h1>
+          <p>13-Layer CP-SAT Incremental Scheduler &middot; Google Sheets Sync</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span class="status-dot-pill"><span class="dot"></span>API Connected</span>
+        {sheet_button_html}
+      </div>
+    </header>
+
+    <section class="controls-grid">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Monthly Roster Controls</h2>
+            <p class="card-subtitle">Load an existing sheet tab, preview a dry-run solve, or write directly to Google Sheets.</p>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label for="monthSelect">Month</label>
+            <select id="monthSelect">
+              <option value="1">January</option>
+              <option value="2">February</option>
+              <option value="3">March</option>
+              <option value="4">April</option>
+              <option value="5">May</option>
+              <option value="6">June</option>
+              <option value="7">July</option>
+              <option value="8">August</option>
+              <option value="9">September</option>
+              <option value="10">October</option>
+              <option value="11">November</option>
+              <option value="12">December</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="yearInput">Year</label>
+            <input id="yearInput" type="number" min="2024" max="2035" style="width: 96px;" />
+          </div>
+          <button id="btnLoad" class="btn btn-secondary" type="button">Load Saved Tab</button>
+          <button id="btnDryRun" class="btn btn-ghost" type="button">Dry Run Preview</button>
+          <button id="btnGenerate" class="btn btn-primary" type="button">Generate &amp; Save</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Import FTO / WorkforceOptimizer Excel</h2>
+            <p class="card-subtitle">Upload <code>.xls</code> or <code>.xlsx</code> requests to populate the <code>Requests</code> tab automatically.</p>
+          </div>
+        </div>
+        <label class="dropzone" id="dropzone" for="ftoFile">
+          <span class="dropzone-label" id="dropzoneLabel"><strong>Choose FTO Excel file</strong> or drag &amp; drop here</span>
+          <span class="btn btn-secondary" style="padding: 5px 10px; font-size: 0.78rem; pointer-events: none;">Browse</span>
+          <input id="ftoFile" type="file" accept=".xls,.xlsx" hidden />
+        </label>
+        <div class="form-row">
+          <button id="btnFtoDry" class="btn btn-secondary" type="button" disabled>Preview Import</button>
+          <button id="btnFtoWrite" class="btn btn-primary" type="button" disabled>Import to Requests Tab</button>
+        </div>
+        <div id="ftoSummary" class="fto-summary"></div>
+      </div>
+    </section>
+
+    <div id="banner" class="banner" role="status" aria-live="polite"></div>
+
+    <section class="kpi-grid" id="kpiGrid" style="display: none;">
+      <div class="kpi">
+        <div class="kpi-label">Staff Scheduled</div>
+        <div class="kpi-value" id="kpiStaff">—</div>
+        <div class="kpi-sub" id="kpiTab">—</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">AM Shift / Day</div>
+        <div class="kpi-value" id="kpiAm">—</div>
+        <div class="kpi-sub">Target &ge; 6 (&ge; 3 RN)</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">PM Shift / Day</div>
+        <div class="kpi-value" id="kpiPm">—</div>
+        <div class="kpi-sub">Target &ge; 6 (&ge; 3 RN)</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Night Shift / Day</div>
+        <div class="kpi-value" id="kpiNd">—</div>
+        <div class="kpi-sub">Target 3–5 (&ge; 3 RN)</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Requests &amp; Anchors</div>
+        <div class="kpi-value" id="kpiReq">—</div>
+        <div class="kpi-sub" id="kpiReqSub">—</div>
+      </div>
+    </section>
+
+    <section class="card" id="layersCard" style="display: none; margin-bottom: 18px;">
+      <div class="card-header" style="margin-bottom: 4px;">
+        <div>
+          <h2 class="card-title">Constraint Layer Status</h2>
+          <p class="card-subtitle" id="layersSubtitle">All layers evaluated in priority order.</p>
+        </div>
+      </div>
+      <div id="layersBar" class="layers-bar"></div>
+      <div id="violationsBox" style="margin-top: 10px; font-size: 0.8rem; color: var(--amber); display: none;"></div>
+    </section>
+
+    <section class="card">
+      <div class="roster-toolbar">
+        <div>
+          <h2 class="card-title" id="rosterHeading">Roster Schedule</h2>
+          <div class="legend" style="margin-top: 6px;">
+            <span class="legend-item"><span class="badge b-am">A5/A8</span> Morning</span>
+            <span class="legend-item"><span class="badge b-pm">P2/P7</span> Afternoon</span>
+            <span class="legend-item"><span class="badge b-nd">NL12</span> Night</span>
+            <span class="legend-item"><span class="badge b-sd">SD</span> Sleep Day</span>
+            <span class="legend-item"><span class="badge b-off">DO/RD</span> Off</span>
+            <span class="legend-item"><span class="badge b-leave">AL2/TL</span> Leave / Training / PH</span>
+          </div>
+        </div>
+        <input id="searchStaff" type="search" placeholder="Filter staff by name..." style="width: 240px;" />
+      </div>
+
+      <div id="rosterContainer">
+        <div class="empty-state">
+          <h3>Loading saved roster...</h3>
+          <p>Fetching the latest tab from Google Sheets, or click <strong>Dry Run Preview</strong> to solve a fresh schedule.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const BOOT = {boot_config};
+    const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    const AM_CODES = new Set(["A1", "A5", "A8", "A10"]);
+    const PM_CODES = new Set(["P2", "P7"]);
+    const LEAVE_CODES = new Set(["AL", "AL2", "ML", "ML2", "TL", "TL2", "CCL", "CCL2", "PH"]);
+
+    const monthSelect = document.getElementById("monthSelect");
+    const yearInput = document.getElementById("yearInput");
+    const btnLoad = document.getElementById("btnLoad");
+    const btnDryRun = document.getElementById("btnDryRun");
+    const btnGenerate = document.getElementById("btnGenerate");
+    const ftoFile = document.getElementById("ftoFile");
+    const dropzone = document.getElementById("dropzone");
+    const dropzoneLabel = document.getElementById("dropzoneLabel");
+    const btnFtoDry = document.getElementById("btnFtoDry");
+    const btnFtoWrite = document.getElementById("btnFtoWrite");
+    const ftoSummary = document.getElementById("ftoSummary");
+    const banner = document.getElementById("banner");
+    const searchStaff = document.getElementById("searchStaff");
+    const rosterContainer = document.getElementById("rosterContainer");
+
+    let currentRoster = null;
+    let selectedFile = null;
+
+    monthSelect.value = String(BOOT.defaultMonth);
+    yearInput.value = String(BOOT.defaultYear);
+
+    function setBanner(type, message, loading = false) {{
+      banner.className = "banner show " + type;
+      banner.innerHTML = (loading ? '<span class="spinner"></span>' : "") + "<span>" + escapeHtml(message) + "</span>";
+    }}
+
+    function clearBanner() {{
+      banner.className = "banner";
+      banner.innerHTML = "";
+    }}
+
+    function escapeHtml(str) {{
+      return String(str ?? "").replace(/[&<>"']/g, (ch) => ({{
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }})[ch]);
+    }}
+
+    function setBusy(busy) {{
+      btnLoad.disabled = busy;
+      btnDryRun.disabled = busy;
+      btnGenerate.disabled = busy;
+      btnFtoDry.disabled = busy || !selectedFile;
+      btnFtoWrite.disabled = busy || !selectedFile;
+    }}
+
+    function badgeClass(code) {{
+      const up = (code || "").trim().toUpperCase();
+      if (AM_CODES.has(up)) return "b-am";
+      if (PM_CODES.has(up)) return "b-pm";
+      if (up === "NL12" || up === "N") return "b-nd";
+      if (up === "SD") return "b-sd";
+      if (LEAVE_CODES.has(up)) return "b-leave";
+      if (up === "Z") return "b-z";
+      return "b-off";
+    }}
+
+    function shortLabel(code) {{
+      const c = (code || "").trim();
+      return c === "DO / RD" ? "OFF" : c;
+    }}
+
+    function renderLayers(payload) {{
+      const card = document.getElementById("layersCard");
+      const bar = document.getElementById("layersBar");
+      const vbox = document.getElementById("violationsBox");
+      if (!payload || !payload.applied_groups) {{
+        card.style.display = "none";
+        return;
+      }}
+      card.style.display = "block";
+      const pills = [];
+      for (const g of payload.applied_groups || []) {{
+        pills.push('<span class="layer-pill hard">&#10003; ' + escapeHtml(g) + "</span>");
+      }}
+      for (const g of payload.relaxed_groups || []) {{
+        pills.push('<span class="layer-pill soft">&#9888; ' + escapeHtml(g) + " (soft)</span>");
+      }}
+      for (const g of payload.skipped_groups || []) {{
+        pills.push('<span class="layer-pill fail">&#10005; ' + escapeHtml(g) + " (skipped)</span>");
+      }}
+      bar.innerHTML = pills.join("");
+
+      const viols = payload.violations || [];
+      if (viols.length > 0) {{
+        vbox.style.display = "block";
+        vbox.innerHTML = "<strong>Relaxed constraint notes:</strong> " +
+          viols.map((v) => escapeHtml(v.detail) + " (" + v.amount + ")").join(" &middot; ");
+      }} else {{
+        vbox.style.display = "none";
+      }}
+    }}
+
+    function renderKpis(year, month, sheetTitle, summary, sourceLabel) {{
+      const grid = document.getElementById("kpiGrid");
+      grid.style.display = "grid";
+      document.getElementById("kpiStaff").textContent = summary.total_staff ?? "—";
+      document.getElementById("kpiTab").textContent = (sheetTitle || "") + (sourceLabel ? " · " + sourceLabel : "");
+      document.getElementById("kpiAm").textContent = summary.am_daily_min + "–" + summary.am_daily_max;
+      document.getElementById("kpiPm").textContent = summary.pm_daily_min + "–" + summary.pm_daily_max;
+      document.getElementById("kpiNd").textContent = summary.nd_daily_min + "–" + summary.nd_daily_max;
+
+      if (summary.soft_requests_total != null) {{
+        document.getElementById("kpiReq").textContent =
+          summary.soft_requests_matched + " / " + summary.soft_requests_total;
+        document.getElementById("kpiReqSub").textContent =
+          (summary.fixed_assignments || 0) + " fixed leave/training anchors";
+      }} else {{
+        document.getElementById("kpiReq").textContent = "Saved";
+        document.getElementById("kpiReqSub").textContent = "Loaded directly from Sheets";
+      }}
+    }}
+
+    function renderRosterTable() {{
+      if (!currentRoster || !currentRoster.rows || !currentRoster.rows.length) {{
+        rosterContainer.innerHTML =
+          '<div class="empty-state"><h3>No roster loaded for this month</h3>' +
+          '<p>Click <strong>Dry Run Preview</strong> to solve a schedule or <strong>Generate &amp; Save</strong> to write a new tab.</p></div>';
+        return;
+      }}
+
+      const {{ year, month, numDays, rows, sheetTitle }} = currentRoster;
+      const filterText = (searchStaff.value || "").trim().toLowerCase();
+      const filteredRows = filterText
+        ? rows.filter((r) => r.name.toLowerCase().includes(filterText))
+        : rows;
+
+      const monthName = monthSelect.options[month - 1]?.text || String(month);
+      document.getElementById("rosterHeading").textContent =
+        monthName + " " + year + " (" + sheetTitle + ") — " + filteredRows.length + " staff";
+
+      // Compute daily counts across ALL rows (not just filtered)
+      const amCnt = Array(numDays + 1).fill(0);
+      const pmCnt = Array(numDays + 1).fill(0);
+      const ndCnt = Array(numDays + 1).fill(0);
+      for (const r of rows) {{
+        for (let d = 1; d <= numDays; d++) {{
+          const code = (r.days[String(d)] || "").trim().toUpperCase();
+          if (AM_CODES.has(code)) amCnt[d]++;
+          else if (PM_CODES.has(code)) pmCnt[d]++;
+          else if (code === "NL12") ndCnt[d]++;
+        }}
+      }}
+
+      const isWknd = [];
+      let headCells = '<th class="col-name">Staff Member</th>';
+      for (let d = 1; d <= numDays; d++) {{
+        const dowIdx = new Date(year, month - 1, d).getDay();
+        const wknd = dowIdx === 0 || dowIdx === 6;
+        isWknd[d] = wknd;
+        headCells += '<th class="' + (wknd ? "wknd" : "") + '"><span class="day-num">' + d +
+          '</span><span class="day-dow">' + DOW[dowIdx] + "</span></th>";
+      }}
+      headCells += '<th class="col-hrs">Hours</th>';
+
+      let bodyHtml = "";
+      for (const r of filteredRows) {{
+        bodyHtml += '<tr><td class="col-name" title="' + escapeHtml(r.name) + '">' + escapeHtml(r.name) + "</td>";
+        for (let d = 1; d <= numDays; d++) {{
+          const raw = r.days[String(d)] || "";
+          const cls = badgeClass(raw);
+          bodyHtml += '<td class="' + (isWknd[d] ? "wknd" : "") + '"><span class="badge ' + cls + '" title="' +
+            escapeHtml(raw) + '">' + escapeHtml(shortLabel(raw)) + "</span></td>";
+        }}
+        bodyHtml += '<td class="col-hrs">' + escapeHtml(r.total_hours) + "h</td></tr>";
+      }}
+
+      function summaryRow(label, arr, okFn) {{
+        let tr = '<tr><td class="col-name">' + label + "</td>";
+        for (let d = 1; d <= numDays; d++) {{
+          const v = arr[d];
+          tr += '<td class="' + (okFn(v) ? "cnt-ok" : "cnt-bad") + '">' + v + "</td>";
+        }}
+        tr += '<td class="col-hrs">—</td></tr>';
+        return tr;
+      }}
+
+      const footHtml =
+        summaryRow("AM Count", amCnt, (v) => v >= 6) +
+        summaryRow("PM Count", pmCnt, (v) => v >= 6) +
+        summaryRow("ND Count", ndCnt, (v) => v >= 3 && v <= 5);
+
+      rosterContainer.innerHTML =
+        '<div class="table-wrap"><table class="roster-table">' +
+        "<thead><tr>" + headCells + "</tr></thead>" +
+        "<tbody>" + bodyHtml + "</tbody>" +
+        "<tfoot>" + footHtml + "</tfoot>" +
+        "</table></div>";
+    }}
+
+    async function loadSavedTab(silent = false) {{
+      const year = Number(yearInput.value);
+      const month = Number(monthSelect.value);
+      setBusy(true);
+      if (!silent) setBanner("info", "Loading saved tab Roster_" + year + "_" + String(month).padStart(2, "0") + "...", true);
+      try {{
+        const res = await fetch("/api/roster?year=" + year + "&month=" + month);
+        const data = await res.json();
+        if (!res.ok) {{
+          currentRoster = null;
+          renderRosterTable();
+          document.getElementById("kpiGrid").style.display = "none";
+          document.getElementById("layersCard").style.display = "none";
+          if (!silent) setBanner("warn", data.message || "No saved roster tab found for this month.");
+          else clearBanner();
+          return;
+        }}
+        currentRoster = {{
+          year: data.year,
+          month: data.month,
+          numDays: data.num_days,
+          rows: data.roster,
+          sheetTitle: data.sheet_title,
+        }};
+        renderKpis(data.year, data.month, data.sheet_title, data.summary, "Saved in Sheets");
+        document.getElementById("layersCard").style.display = "none";
+        renderRosterTable();
+        setBanner("success", "Loaded saved tab " + data.sheet_title + " from Google Sheets.");
+      }} catch (err) {{
+        setBanner("error", "Failed to load saved roster: " + err.message);
+      }} finally {{
+        setBusy(false);
+      }}
+    }}
+
+    async function runSolve(dryRun) {{
+      const year = Number(yearInput.value);
+      const month = Number(monthSelect.value);
+      setBusy(true);
+      setBanner(
+        "info",
+        (dryRun ? "Running CP-SAT dry-run solve" : "Generating & writing roster to Google Sheets") +
+          " for " + year + "-" + String(month).padStart(2, "0") + " (usually ~15–35s)...",
+        true
+      );
+      try {{
+        const url = "/api?year=" + year + "&month=" + month + "&include_roster=1" + (dryRun ? "&dry_run=1" : "");
+        const res = await fetch(url);
+        const data = await res.json();
+        if (!res.ok) {{
+          renderLayers(data);
+          setBanner("error", data.message || "Solver failed.");
+          return;
+        }}
+        currentRoster = {{
+          year: data.summary.year,
+          month: data.summary.month,
+          numDays: data.summary.num_days,
+          rows: data.roster || [],
+          sheetTitle: data.sheet_title,
+        }};
+        renderKpis(
+          data.summary.year,
+          data.summary.month,
+          data.sheet_title,
+          data.summary,
+          dryRun ? "Dry Run Preview" : "Saved to Sheets"
+        );
+        renderLayers(data);
+        renderRosterTable();
+        setBanner(dryRun ? "info" : "success", data.message);
+      }} catch (err) {{
+        setBanner("error", "Request failed: " + err.message);
+      }} finally {{
+        setBusy(false);
+      }}
+    }}
+
+    async function runFtoImport(dryRun) {{
+      if (!selectedFile) return;
+      setBusy(true);
+      setBanner("info", (dryRun ? "Previewing" : "Importing") + " FTO file " + selectedFile.name + "...", true);
+      try {{
+        const form = new FormData();
+        form.append("file", selectedFile);
+        const res = await fetch("/api/import-fto" + (dryRun ? "?dry_run=1" : ""), {{
+          method: "POST",
+          body: form,
+        }});
+        const data = await res.json();
+        if (!res.ok) {{
+          setBanner("error", data.message || "FTO import failed.");
+          return;
+        }}
+        const mappedCount = Object.keys(data.name_mappings || {{}}).length;
+        const unmatched = (data.unmatched_staff || []).join(", ") || "None";
+        ftoSummary.className = "fto-summary show";
+        ftoSummary.innerHTML =
+          "<strong>Period:</strong> " + escapeHtml(data.period_label || "Detected") +
+          " &middot; <strong>Matched:</strong> " + data.matched_staff_count + "/" + data.total_fto_rows + " staff" +
+          "<br/><strong>Entries:</strong> " + data.anchor_entries + " fixed anchors + " + data.soft_request_entries + " soft requests" +
+          " &middot; <strong>Auto-mapped names:</strong> " + mappedCount +
+          "<br/><strong>Unmatched:</strong> " + escapeHtml(unmatched);
+
+        if (data.year && data.month) {{
+          yearInput.value = String(data.year);
+          monthSelect.value = String(data.month);
+        }}
+        setBanner(dryRun ? "info" : "success", data.message);
+      }} catch (err) {{
+        setBanner("error", "Upload failed: " + err.message);
+      }} finally {{
+        setBusy(false);
+      }}
+    }}
+
+    function selectFile(file) {{
+      selectedFile = file || null;
+      if (selectedFile) {{
+        dropzoneLabel.innerHTML = "<strong>" + escapeHtml(selectedFile.name) + "</strong> (" +
+          Math.max(1, Math.round(selectedFile.size / 1024)) + " KB)";
+        btnFtoDry.disabled = false;
+        btnFtoWrite.disabled = false;
+      }} else {{
+        dropzoneLabel.innerHTML = "<strong>Choose FTO Excel file</strong> or drag &amp; drop here";
+        btnFtoDry.disabled = true;
+        btnFtoWrite.disabled = true;
+      }}
+    }}
+
+    ftoFile.addEventListener("change", () => selectFile(ftoFile.files[0]));
+    dropzone.addEventListener("dragover", (e) => {{ e.preventDefault(); dropzone.classList.add("dragover"); }});
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+    dropzone.addEventListener("drop", (e) => {{
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      if (e.dataTransfer.files.length) selectFile(e.dataTransfer.files[0]);
+    }});
+
+    btnLoad.addEventListener("click", () => loadSavedTab(false));
+    btnDryRun.addEventListener("click", () => runSolve(true));
+    btnGenerate.addEventListener("click", () => runSolve(false));
+    btnFtoDry.addEventListener("click", () => runFtoImport(true));
+    btnFtoWrite.addEventListener("click", () => runFtoImport(false));
+    searchStaff.addEventListener("input", renderRosterTable);
+
+    // Load any existing saved tab on initial open (no solver run / no writes!)
+    loadSavedTab(true);
+  </script>
+</body>
+</html>
+"""

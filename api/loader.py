@@ -228,6 +228,47 @@ class SpreadsheetLoader:
 		"""Load and parse the Config worksheet into a RosterConfig."""
 		return parse_config(self.load_config())
 
+	def load_saved_roster(self, year: int, month: int) -> list[dict] | None:
+		"""Load an already-generated Roster_YYYY_MM worksheet if it exists."""
+		spreadsheet = self.client.open_by_key(self.sheet_id)
+		sheet_title = f"Roster_{year}_{month:02d}"
+		try:
+			sheet = spreadsheet.worksheet(sheet_title)
+		except gspread.exceptions.WorksheetNotFound:
+			# Fallback for legacy non-zero-padded tab titles (e.g. Roster_2027_1)
+			legacy_title = f"Roster_{year}_{month}"
+			if legacy_title == sheet_title:
+				return None
+			try:
+				sheet = spreadsheet.worksheet(legacy_title)
+			except gspread.exceptions.WorksheetNotFound:
+				return None
+
+		values = sheet.get_all_values()
+		if len(values) < 2:
+			return []
+
+		headers = [h.strip() for h in values[0]]
+		num_days = calendar.monthrange(year, month)[1]
+		rows: list[dict] = []
+		for raw_row in values[1:]:
+			if not raw_row or not str(raw_row[0]).strip():
+				continue
+			padded = raw_row + [""] * max(0, len(headers) - len(raw_row))
+			mapped = dict(zip(headers, padded))
+			entry = {"name": str(mapped.get("Employee") or mapped.get("Name of Staff") or "").strip()}
+			days: dict[str, str] = {}
+			for d in range(1, num_days + 1):
+				days[str(d)] = str(mapped.get(f"Day {d}") or mapped.get(str(d)) or "").strip()
+			entry["days"] = days
+			raw_hours = str(mapped.get("Total Hours") or mapped.get("TotalHours") or "0").strip()
+			try:
+				entry["total_hours"] = round(float(raw_hours), 2)
+			except ValueError:
+				entry["total_hours"] = 0.0
+			rows.append(entry)
+		return rows
+
 	def write_requests(self, requests_df: pd.DataFrame):
 		"""Overwrite the Requests worksheet with normalized request rows."""
 		spreadsheet = self.client.open_by_key(self.sheet_id)

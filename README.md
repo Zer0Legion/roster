@@ -15,7 +15,8 @@ Automated monthly nurse rostering API and Google Sheets integration for Ward 62,
 ### Repository Layout
 ```text
 api/
-  index.py          # Flask endpoints: /health, /, /api, POST /api/import-fto
+  index.py          # Flask endpoints: / (UI), /health, /api, /api/roster, POST /api/import-fto
+  ui.py             # Self-contained Ward 62 Roster web dashboard UI
   loader.py         # Google Sheets loader/writer + RosterConfig parser
   roster_solver.py  # 13-layer priority-ordered CP-SAT incremental solver
   fto_importer.py   # WorkforceOptimizer / FTO Excel (.xls/.xlsx) importer + CLI

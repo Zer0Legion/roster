@@ -1,14 +1,18 @@
+import calendar
 import datetime
 import logging
 import os
+from pathlib import Path
 
-from flask import Flask, jsonify, request
+from dotenv import load_dotenv
+from flask import Flask, Response, jsonify, request
 
 from api.fto_importer import parse_fto_excel
 from api.loader import SpreadsheetLoader
 from api.roster_solver import solve_roster, solve_roster_detailed
 from api.schema.shift import Shift
 from api.schema.staff import Staff
+from api.ui import render_dashboard_html
 
 app = Flask(__name__)
 
@@ -18,6 +22,44 @@ HOURS_VARIANCE = 5
 
 # env secrets
 SHEET_ID = os.environ.get("SHEET_ID", "")
+
+_AM_CODES = {"A1", "A5", "A8", "A10"}
+_PM_CODES = {"P2", "P7"}
+
+
+def _dataframe_to_roster_rows(df, num_days: int) -> list[dict]:
+    rows: list[dict] = []
+    for _, r in df.iterrows():
+        days = {str(d): str(r.get(str(d), "")).strip() for d in range(1, num_days + 1)}
+        rows.append(
+            {
+                "name": str(r.get("Name of Staff", "")).strip(),
+                "days": days,
+                "total_hours": float(r.get("TotalHours", 0.0)),
+            }
+        )
+    return rows
+
+
+def _summarize_saved_roster(rows: list[dict], year: int, month: int, num_days: int) -> dict:
+    am_counts, pm_counts, nd_counts = [], [], []
+    for d in range(1, num_days + 1):
+        key = str(d)
+        am_counts.append(sum(1 for r in rows if r["days"].get(key, "").upper() in _AM_CODES))
+        pm_counts.append(sum(1 for r in rows if r["days"].get(key, "").upper() in _PM_CODES))
+        nd_counts.append(sum(1 for r in rows if r["days"].get(key, "").upper() == "NL12"))
+    return {
+        "year": year,
+        "month": month,
+        "num_days": num_days,
+        "total_staff": len(rows),
+        "am_daily_min": min(am_counts) if am_counts else 0,
+        "am_daily_max": max(am_counts) if am_counts else 0,
+        "pm_daily_min": min(pm_counts) if pm_counts else 0,
+        "pm_daily_max": max(pm_counts) if pm_counts else 0,
+        "nd_daily_min": min(nd_counts) if nd_counts else 0,
+        "nd_daily_max": max(nd_counts) if nd_counts else 0,
+    }
 
 
 def _resolve_target_month(
@@ -41,10 +83,71 @@ def _resolve_target_month(
     return ref.year, ref.month + 1
 
 
+@app.get("/")
+def dashboard():
+    """Render the interactive Ward 62 Nurse Roster web UI."""
+    load_dotenv()
+    api_env = Path(__file__).resolve().parent / ".env"
+    if api_env.exists():
+        load_dotenv(api_env)
+    default_year, default_month = _resolve_target_month()
+    sheet_id = os.environ.get("SHEET_ID", SHEET_ID).strip()
+    html = render_dashboard_html(
+        default_year=default_year,
+        default_month=default_month,
+        sheet_id=sheet_id,
+    )
+    return Response(html, status=200, mimetype="text/html")
+
+
 @app.get("/health")
 @app.get("/api/health")
 def health():
     return jsonify({"status": "ok"}), 200
+
+
+@app.get("/roster")
+@app.get("/api/roster")
+def get_saved_roster():
+    """Load an already-generated Roster_YYYY_MM tab from Google Sheets without solving."""
+    try:
+        year, month = _resolve_target_month(
+            request.args.get("year"),
+            request.args.get("month"),
+        )
+    except ValueError as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 400
+
+    loader = SpreadsheetLoader()
+    rows = loader.load_saved_roster(year, month)
+    sheet_title = f"Roster_{year}_{month:02d}"
+    if rows is None:
+        return (
+            jsonify(
+                {
+                    "status": "not_found",
+                    "sheet_title": sheet_title,
+                    "message": f"No saved tab '{sheet_title}' found yet. Click Dry Run Preview or Generate & Save to create one.",
+                }
+            ),
+            404,
+        )
+
+    num_days = calendar.monthrange(year, month)[1]
+    return (
+        jsonify(
+            {
+                "status": "ok",
+                "sheet_title": sheet_title,
+                "year": year,
+                "month": month,
+                "num_days": num_days,
+                "roster": rows,
+                "summary": _summarize_saved_roster(rows, year, month, num_days),
+            }
+        ),
+        200,
+    )
 
 
 @app.post("/import-fto")
@@ -101,7 +204,6 @@ def import_fto_requests():
     )
 
 
-@app.get("/")
 @app.get("/api")
 @app.get("/api/index.py")
 def generate_roster():
@@ -114,6 +216,7 @@ def generate_roster():
         return jsonify({"status": "error", "message": str(exc)}), 400
 
     dry_run = request.args.get("dry_run", "").strip().lower() in {"1", "true", "yes"}
+    include_roster = request.args.get("include_roster", "").strip().lower() in {"1", "true", "yes"}
 
     # 1. Load config, staff, and shift definitions
     loader = SpreadsheetLoader()
@@ -176,25 +279,25 @@ def generate_roster():
     if not dry_run:
         loader.write_roster(result.dataframe, year, month)
 
-    return (
-        jsonify(
-            {
-                "status": "ok",
-                "message": (
-                    f"Dry run solved roster for {year}-{month:02d} (not written to Google Sheets)."
-                    if dry_run
-                    else f"Roster for {year}-{month:02d} generated and written to '{sheet_title}'."
-                ),
-                "sheet_title": sheet_title,
-                "dry_run": dry_run,
-                "applied_groups": result.applied_groups,
-                "relaxed_groups": result.relaxed_groups,
-                "skipped_groups": result.skipped_groups,
-                "failed_group": result.failed_group,
-                "violations": result.violations,
-                "summary": result.summary,
-                "shifts": [str(s) for s in shifts],
-            }
+    payload = {
+        "status": "ok",
+        "message": (
+            f"Dry run solved roster for {year}-{month:02d} (not written to Google Sheets)."
+            if dry_run
+            else f"Roster for {year}-{month:02d} generated and written to '{sheet_title}'."
         ),
-        200,
-    )
+        "sheet_title": sheet_title,
+        "dry_run": dry_run,
+        "applied_groups": result.applied_groups,
+        "relaxed_groups": result.relaxed_groups,
+        "skipped_groups": result.skipped_groups,
+        "failed_group": result.failed_group,
+        "violations": result.violations,
+        "summary": result.summary,
+        "shifts": [str(s) for s in shifts],
+    }
+    if include_roster:
+        num_days = calendar.monthrange(year, month)[1]
+        payload["roster"] = _dataframe_to_roster_rows(result.dataframe, num_days)
+
+    return jsonify(payload), 200
