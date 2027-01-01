@@ -487,7 +487,16 @@ class RealWardRosterSolveTest(unittest.TestCase):
         home_resp = client.get("/")
         self.assertEqual(home_resp.status_code, 200)
         self.assertIn("text/html", home_resp.content_type)
-        self.assertIn("Ward 62 Nurse Roster", home_resp.get_data(as_text=True))
+        home_html = home_resp.get_data(as_text=True)
+        self.assertIn("Ward 62 Nurse Roster", home_html)
+        self.assertIn('href="/guide"', home_html)
+        self.assertIn("viewport", home_html)
+
+        for guide_path in ("/guide", "/tutorial"):
+            guide_resp = client.get(guide_path)
+            self.assertEqual(guide_resp.status_code, 200)
+            self.assertIn("text/html", guide_resp.content_type)
+            self.assertIn("How to Use the Roster Planner", guide_resp.get_data(as_text=True))
 
         health_resp = client.get("/health")
         self.assertEqual(health_resp.status_code, 200)

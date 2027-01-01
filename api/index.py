@@ -12,7 +12,7 @@ from api.loader import SpreadsheetLoader
 from api.roster_solver import solve_roster, solve_roster_detailed
 from api.schema.shift import Shift
 from api.schema.staff import Staff
-from api.ui import render_dashboard_html
+from api.ui import render_dashboard_html, render_guide_html
 
 app = Flask(__name__)
 
@@ -83,20 +83,31 @@ def _resolve_target_month(
     return ref.year, ref.month + 1
 
 
-@app.get("/")
-def dashboard():
-    """Render the interactive Ward 62 Nurse Roster web UI."""
+def _get_sheet_id() -> str:
     load_dotenv()
     api_env = Path(__file__).resolve().parent / ".env"
     if api_env.exists():
         load_dotenv(api_env)
+    return os.environ.get("SHEET_ID", SHEET_ID).strip()
+
+
+@app.get("/")
+def dashboard():
+    """Render the interactive Ward 62 Nurse Roster web UI."""
     default_year, default_month = _resolve_target_month()
-    sheet_id = os.environ.get("SHEET_ID", SHEET_ID).strip()
     html = render_dashboard_html(
         default_year=default_year,
         default_month=default_month,
-        sheet_id=sheet_id,
+        sheet_id=_get_sheet_id(),
     )
+    return Response(html, status=200, mimetype="text/html")
+
+
+@app.get("/guide")
+@app.get("/tutorial")
+def user_guide():
+    """Render the plain-English Nurse Tutorial page."""
+    html = render_guide_html(sheet_id=_get_sheet_id())
     return Response(html, status=200, mimetype="text/html")
 
 

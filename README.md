@@ -3,6 +3,7 @@
 Welcome! This tool automatically creates the monthly duty roster for **Ward 62** and saves it straight into the **staff_roster** Google Sheet.
 
 **Website:** https://roster-three-blush.vercel.app/
+**In-App Tutorial Page:** https://roster-three-blush.vercel.app/guide *(also linked via the **How to Use** button at the top of the website)*
 
 ---
 

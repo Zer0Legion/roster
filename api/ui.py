@@ -1,48 +1,12 @@
-"""Self-contained HTML/CSS/JS dashboard for the Ward 62 Nurse Roster page."""
+"""Self-contained, mobile-friendly HTML/CSS/JS pages for the Ward 62 Nurse Roster Planner."""
 
 from __future__ import annotations
 
 import json
 
 
-def render_dashboard_html(
-    default_year: int,
-    default_month: int,
-    sheet_id: str = "",
-) -> str:
-    sheet_url = (
-        f"https://docs.google.com/spreadsheets/d/{sheet_id}/edit"
-        if sheet_id
-        else ""
-    )
-    boot_config = json.dumps(
-        {
-            "defaultYear": default_year,
-            "defaultMonth": default_month,
-            "sheetUrl": sheet_url,
-        }
-    )
-
-    sheet_button_html = (
-        f'<a class="btn btn-ghost" href="{sheet_url}" target="_blank" rel="noopener noreferrer">'
-        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
-        '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>'
-        "Open Google Sheet</a>"
-        if sheet_url
-        else ""
-    )
-
-    return f"""<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Ward 62 — Nurse Roster Planner</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
-  <style>
-    :root {{
+_SHARED_BASE_CSS = """
+    :root {
       --bg: #f4f7fb;
       --surface: #ffffff;
       --surface-subtle: #f8fafc;
@@ -70,12 +34,17 @@ def render_dashboard_html(
       --radius-sm: 9px;
       --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.06);
       --shadow-md: 0 4px 16px rgba(15, 23, 42, 0.06);
-    }}
+    }
 
-    * {{ box-sizing: border-box; }}
+    * { box-sizing: border-box; }
 
-    body {{
+    html, body {
       margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+    }
+
+    body {
       font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       background:
         radial-gradient(circle at 0% 0%, rgba(15, 118, 110, 0.06), transparent 42%),
@@ -84,31 +53,32 @@ def render_dashboard_html(
       color: var(--text);
       min-height: 100vh;
       -webkit-font-smoothing: antialiased;
-    }}
+      -webkit-tap-highlight-color: transparent;
+    }
 
-    .shell {{
+    .shell {
       max-width: 1480px;
       margin: 0 auto;
       padding: 24px 24px 48px;
-    }}
+    }
 
-    /* Header */
-    .topbar {{
+    .topbar {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
+      gap: 14px;
       margin-bottom: 22px;
-    }}
+    }
 
-    .brand {{
+    .brand {
       display: flex;
       align-items: center;
       gap: 14px;
-    }}
+      min-width: 0;
+    }
 
-    .brand-icon {{
+    .brand-icon {
       width: 44px;
       height: 44px;
       border-radius: 12px;
@@ -118,29 +88,30 @@ def render_dashboard_html(
       place-items: center;
       box-shadow: 0 6px 16px rgba(15, 118, 110, 0.25);
       flex-shrink: 0;
-    }}
+    }
 
-    .brand h1 {{
+    .brand h1 {
       margin: 0;
       font-size: 1.35rem;
       font-weight: 700;
       letter-spacing: -0.02em;
-    }}
+      line-height: 1.2;
+    }
 
-    .brand p {{
-      margin: 2px 0 0;
-      font-size: 0.86rem;
+    .brand p {
+      margin: 3px 0 0;
+      font-size: 0.85rem;
       color: var(--text-muted);
-    }}
+    }
 
-    .topbar-actions {{
+    .topbar-actions {
       display: flex;
       align-items: center;
       gap: 10px;
       flex-wrap: wrap;
-    }}
+    }
 
-    .status-dot-pill {{
+    .status-dot-pill {
       display: inline-flex;
       align-items: center;
       gap: 7px;
@@ -152,22 +123,22 @@ def render_dashboard_html(
       font-weight: 500;
       color: var(--text-muted);
       box-shadow: var(--shadow-sm);
-    }}
+    }
 
-    .dot {{
+    .dot {
       width: 8px;
       height: 8px;
       border-radius: 50%;
       background: #10b981;
       box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18);
-    }}
+    }
 
-    /* Buttons */
-    .btn {{
+    .btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 7px;
+      min-height: 40px;
       border-radius: var(--radius-sm);
       padding: 9px 15px;
       font-size: 0.86rem;
@@ -178,47 +149,161 @@ def render_dashboard_html(
       text-decoration: none;
       transition: all 0.15s ease;
       white-space: nowrap;
-    }}
+    }
 
-    .btn:disabled {{
+    .btn:disabled {
       opacity: 0.55;
       cursor: not-allowed;
-    }}
+    }
 
-    .btn-primary {{
+    .btn-primary {
       background: var(--primary);
       color: #ffffff;
       box-shadow: 0 2px 6px rgba(15, 118, 110, 0.25);
-    }}
+    }
 
-    .btn-primary:hover:not(:disabled) {{
+    .btn-primary:hover:not(:disabled) {
       background: var(--primary-hover);
       transform: translateY(-1px);
-    }}
+    }
 
-    .btn-secondary {{
+    .btn-secondary {
       background: var(--surface);
       color: var(--text);
       border-color: var(--border-strong);
       box-shadow: var(--shadow-sm);
-    }}
+    }
 
-    .btn-secondary:hover:not(:disabled) {{
+    .btn-secondary:hover:not(:disabled) {
       background: var(--surface-subtle);
       border-color: #94a3b8;
-    }}
+    }
 
-    .btn-ghost {{
+    .btn-ghost {
       background: var(--surface);
       color: var(--primary);
       border-color: var(--border);
       box-shadow: var(--shadow-sm);
-    }}
+    }
 
-    .btn-ghost:hover:not(:disabled) {{
+    .btn-ghost:hover:not(:disabled) {
       background: #f0fdfa;
       border-color: #99f6e4;
-    }}
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 0.98rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .card-subtitle {
+      margin: 3px 0 0;
+      font-size: 0.83rem;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+
+    .step-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #f0fdfa;
+      color: var(--primary);
+      font-size: 0.72rem;
+      font-weight: 700;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+
+    /* Shift Badges */
+    .badge {
+      display: inline-block;
+      min-width: 38px;
+      padding: 3px 6px;
+      border-radius: 6px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      text-align: center;
+    }
+
+    .b-am { background: var(--sky-soft); color: var(--sky); }
+    .b-pm { background: var(--amber-soft); color: var(--amber); }
+    .b-nd { background: var(--indigo-soft); color: var(--indigo); }
+    .b-sd { background: var(--violet-soft); color: var(--violet); }
+    .b-off { background: var(--slate-soft); color: #64748b; font-weight: 500; }
+    .b-leave { background: var(--emerald-soft); color: var(--emerald); }
+    .b-z { background: var(--rose-soft); color: var(--rose); }
+
+    @media (max-width: 640px) {
+      .shell { padding: 14px 12px 36px; }
+      .brand h1 { font-size: 1.15rem; }
+      .brand p { font-size: 0.78rem; }
+      .brand-icon { width: 38px; height: 38px; border-radius: 10px; }
+      .topbar { gap: 12px; margin-bottom: 16px; }
+      .topbar-actions { width: 100%; }
+      .topbar-actions .btn { flex: 1 1 auto; min-height: 44px; font-size: 0.84rem; }
+      .status-dot-pill { display: none; }
+      .card { padding: 15px 14px; border-radius: 12px; }
+      .btn { min-height: 44px; padding: 10px 14px; }
+    }
+"""
+
+
+def _sheet_button_html(sheet_id: str) -> str:
+    if not sheet_id:
+        return ""
+    sheet_url = f"https://docs.google.com/spreadsheets/d/{sheet_id}/edit"
+    return (
+        f'<a class="btn btn-ghost" href="{sheet_url}" target="_blank" rel="noopener noreferrer">'
+        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+        '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>'
+        "Open Google Sheet</a>"
+    )
+
+
+def render_dashboard_html(
+    default_year: int,
+    default_month: int,
+    sheet_id: str = "",
+) -> str:
+    sheet_url = (
+        f"https://docs.google.com/spreadsheets/d/{sheet_id}/edit"
+        if sheet_id
+        else ""
+    )
+    boot_config = json.dumps(
+        {
+            "defaultYear": default_year,
+            "defaultMonth": default_month,
+            "sheetUrl": sheet_url,
+        }
+    )
+
+    sheet_btn = _sheet_button_html(sheet_id)
+
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ward 62 — Nurse Roster Planner</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <style>
+{_SHARED_BASE_CSS}
 
     /* Two-column workspace controls */
     .controls-grid {{
@@ -229,15 +314,7 @@ def render_dashboard_html(
     }}
 
     @media (max-width: 980px) {{
-      .controls-grid {{ grid-template-columns: 1fr; }}
-    }}
-
-    .card {{
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 18px 20px;
-      box-shadow: var(--shadow-sm);
+      .controls-grid {{ grid-template-columns: 1fr; gap: 14px; }}
     }}
 
     .card-header {{
@@ -248,37 +325,24 @@ def render_dashboard_html(
       margin-bottom: 14px;
     }}
 
-    .card-title {{
-      margin: 0;
-      font-size: 0.96rem;
-      font-weight: 700;
-      letter-spacing: -0.01em;
-    }}
-
-    .card-subtitle {{
-      margin: 3px 0 0;
-      font-size: 0.82rem;
-      color: var(--text-muted);
-      line-height: 1.4;
-    }}
-
-    .step-badge {{
-      display: inline-block;
-      padding: 2px 8px;
-      border-radius: 999px;
-      background: #f0fdfa;
-      color: var(--primary);
-      font-size: 0.72rem;
-      font-weight: 700;
-      margin-right: 6px;
-      vertical-align: middle;
-    }}
-
     .form-row {{
       display: flex;
       flex-wrap: wrap;
       align-items: flex-end;
-      gap: 12px;
+      gap: 10px;
+    }}
+
+    .date-fields {{
+      display: flex;
+      gap: 10px;
+      flex-wrap: nowrap;
+    }}
+
+    .action-buttons {{
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      flex: 1 1 auto;
     }}
 
     .field {{
@@ -296,13 +360,13 @@ def render_dashboard_html(
     }}
 
     select, input[type="number"], input[type="search"] {{
-      height: 38px;
+      height: 40px;
       padding: 0 12px;
       border-radius: var(--radius-sm);
       border: 1px solid var(--border-strong);
       background: var(--surface);
       font-family: inherit;
-      font-size: 0.88rem;
+      font-size: 0.9rem;
       color: var(--text);
       outline: none;
       transition: border-color 0.15s ease, box-shadow 0.15s ease;
@@ -326,6 +390,7 @@ def render_dashboard_html(
       cursor: pointer;
       transition: border-color 0.15s ease, background 0.15s ease;
       margin-bottom: 12px;
+      min-height: 48px;
     }}
 
     .dropzone:hover, .dropzone.dragover {{
@@ -334,16 +399,14 @@ def render_dashboard_html(
     }}
 
     .dropzone-label {{
-      font-size: 0.83rem;
+      font-size: 0.84rem;
       color: var(--text-muted);
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }}
 
-    .dropzone-label strong {{
-      color: var(--text);
-    }}
+    .dropzone-label strong {{ color: var(--text); }}
 
     /* Banner */
     .banner {{
@@ -353,6 +416,7 @@ def render_dashboard_html(
       padding: 12px 16px;
       border-radius: 11px;
       font-size: 0.86rem;
+      line-height: 1.45;
       margin-bottom: 18px;
       border: 1px solid transparent;
     }}
@@ -384,10 +448,6 @@ def render_dashboard_html(
       margin-bottom: 18px;
     }}
 
-    @media (max-width: 900px) {{
-      .kpi-grid {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
-    }}
-
     .kpi {{
       background: var(--surface);
       border: 1px solid var(--border);
@@ -397,7 +457,7 @@ def render_dashboard_html(
     }}
 
     .kpi-label {{
-      font-size: 0.73rem;
+      font-size: 0.72rem;
       font-weight: 600;
       text-transform: uppercase;
       letter-spacing: 0.04em;
@@ -466,8 +526,21 @@ def render_dashboard_html(
       gap: 5px;
     }}
 
+    .swipe-hint {{
+      display: none;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+      text-align: center;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 5px 10px;
+    }}
+
     .table-wrap {{
       overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
       border: 1px solid var(--border);
       border-radius: 12px;
       background: var(--surface);
@@ -580,32 +653,12 @@ def render_dashboard_html(
     .day-num {{ display: block; font-size: 0.82rem; font-weight: 700; color: var(--text); }}
     .day-dow {{ display: block; font-size: 0.66rem; font-weight: 500; opacity: 0.85; }}
 
-    /* Shift Badges */
-    .badge {{
-      display: inline-block;
-      min-width: 38px;
-      padding: 3px 6px;
-      border-radius: 6px;
-      font-family: "JetBrains Mono", monospace;
-      font-size: 0.72rem;
-      font-weight: 600;
-      letter-spacing: -0.02em;
-    }}
-
-    .b-am {{ background: var(--sky-soft); color: var(--sky); }}
-    .b-pm {{ background: var(--amber-soft); color: var(--amber); }}
-    .b-nd {{ background: var(--indigo-soft); color: var(--indigo); }}
-    .b-sd {{ background: var(--violet-soft); color: var(--violet); }}
-    .b-off {{ background: var(--slate-soft); color: #64748b; font-weight: 500; }}
-    .b-leave {{ background: var(--emerald-soft); color: var(--emerald); }}
-    .b-z {{ background: var(--rose-soft); color: var(--rose); }}
-
     .cnt-ok {{ color: var(--emerald); }}
     .cnt-bad {{ color: var(--rose); background: #fff1f2 !important; }}
 
     .empty-state {{
       text-align: center;
-      padding: 54px 20px;
+      padding: 48px 16px;
       color: var(--text-muted);
     }}
 
@@ -618,6 +671,7 @@ def render_dashboard_html(
     .empty-state p {{
       margin: 0;
       font-size: 0.86rem;
+      line-height: 1.5;
     }}
 
     .fto-summary {{
@@ -633,6 +687,47 @@ def render_dashboard_html(
     }}
 
     .fto-summary.show {{ display: block; }}
+
+    .search-input {{ width: 240px; }}
+
+    @media (max-width: 900px) {{
+      .kpi-grid {{ grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }}
+      .kpi:last-child {{ grid-column: 1 / -1; }}
+    }}
+
+    @media (max-width: 640px) {{
+      /* Prevent iOS Safari zoom on input focus */
+      select, input[type="number"], input[type="search"] {{
+        font-size: 16px;
+        height: 44px;
+      }}
+      .date-fields {{ width: 100%; }}
+      .date-fields .field {{ flex: 1 1 0; }}
+      .date-fields select, .date-fields input {{ width: 100% !important; }}
+      .action-buttons {{ width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }}
+      .action-buttons .btn-primary {{ grid-column: 1 / -1; }}
+      .fto-actions {{ width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }}
+      .search-input {{ width: 100%; }}
+      .swipe-hint {{ display: block; }}
+      .kpi {{ padding: 12px 13px; }}
+      .kpi-value {{ font-size: 1.15rem; }}
+
+      /* Mobile roster grid: keep name compact and un-stick Hours so 5-6 days fit cleanly */
+      .table-wrap {{ max-height: 62vh; }}
+      .roster-table th.col-name,
+      .roster-table td.col-name {{
+        min-width: 124px;
+        max-width: 136px;
+        padding: 6px 8px;
+        font-size: 0.74rem;
+      }}
+      .roster-table th.col-hrs,
+      .roster-table td.col-hrs {{
+        position: static;
+        padding: 6px 8px;
+      }}
+      .badge {{ min-width: 34px; padding: 3px 4px; font-size: 0.7rem; }}
+    }}
   </style>
 </head>
 <body>
@@ -651,7 +746,13 @@ def render_dashboard_html(
       </div>
       <div class="topbar-actions">
         <span class="status-dot-pill"><span class="dot"></span>Ready</span>
-        {sheet_button_html}
+        <a class="btn btn-secondary" href="/guide">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+          </svg>
+          How to Use
+        </a>
+        {sheet_btn}
       </div>
     </header>
 
@@ -664,30 +765,34 @@ def render_dashboard_html(
           </div>
         </div>
         <div class="form-row">
-          <div class="field">
-            <label for="monthSelect">Month</label>
-            <select id="monthSelect">
-              <option value="1">January</option>
-              <option value="2">February</option>
-              <option value="3">March</option>
-              <option value="4">April</option>
-              <option value="5">May</option>
-              <option value="6">June</option>
-              <option value="7">July</option>
-              <option value="8">August</option>
-              <option value="9">September</option>
-              <option value="10">October</option>
-              <option value="11">November</option>
-              <option value="12">December</option>
-            </select>
+          <div class="date-fields">
+            <div class="field">
+              <label for="monthSelect">Month</label>
+              <select id="monthSelect">
+                <option value="1">January</option>
+                <option value="2">February</option>
+                <option value="3">March</option>
+                <option value="4">April</option>
+                <option value="5">May</option>
+                <option value="6">June</option>
+                <option value="7">July</option>
+                <option value="8">August</option>
+                <option value="9">September</option>
+                <option value="10">October</option>
+                <option value="11">November</option>
+                <option value="12">December</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="yearInput">Year</label>
+              <input id="yearInput" type="number" min="2024" max="2035" style="width: 96px;" />
+            </div>
           </div>
-          <div class="field">
-            <label for="yearInput">Year</label>
-            <input id="yearInput" type="number" min="2024" max="2035" style="width: 96px;" />
+          <div class="action-buttons">
+            <button id="btnLoad" class="btn btn-secondary" type="button">View Saved Roster</button>
+            <button id="btnDryRun" class="btn btn-ghost" type="button">Preview Draft</button>
+            <button id="btnGenerate" class="btn btn-primary" type="button">Create &amp; Save Roster</button>
           </div>
-          <button id="btnLoad" class="btn btn-secondary" type="button">View Saved Roster</button>
-          <button id="btnDryRun" class="btn btn-ghost" type="button">Preview Draft</button>
-          <button id="btnGenerate" class="btn btn-primary" type="button">Create &amp; Save Roster</button>
         </div>
       </div>
 
@@ -700,10 +805,10 @@ def render_dashboard_html(
         </div>
         <label class="dropzone" id="dropzone" for="ftoFile">
           <span class="dropzone-label" id="dropzoneLabel"><strong>Choose FTO Excel file</strong> or drag &amp; drop here</span>
-          <span class="btn btn-secondary" style="padding: 5px 10px; font-size: 0.78rem; pointer-events: none;">Browse</span>
+          <span class="btn btn-secondary" style="padding: 5px 10px; min-height: 32px; font-size: 0.78rem; pointer-events: none;">Browse</span>
           <input id="ftoFile" type="file" accept=".xls,.xlsx" hidden />
         </label>
-        <div class="form-row">
+        <div class="form-row fto-actions">
           <button id="btnFtoDry" class="btn btn-secondary" type="button" disabled>Check File First</button>
           <button id="btnFtoWrite" class="btn btn-primary" type="button" disabled>Upload to Requests Sheet</button>
         </div>
@@ -765,8 +870,10 @@ def render_dashboard_html(
             <span class="legend-item"><span class="badge b-leave">AL2/TL</span> Leave / Training / PH</span>
           </div>
         </div>
-        <input id="searchStaff" type="search" placeholder="Search nurse by name..." style="width: 240px;" />
+        <input id="searchStaff" class="search-input" type="search" placeholder="Search nurse by name..." />
       </div>
+
+      <div class="swipe-hint">&larr; Swipe sideways on the table to see all days &rarr;</div>
 
       <div id="rosterContainer">
         <div class="empty-state">
@@ -937,7 +1044,6 @@ def render_dashboard_html(
       document.getElementById("rosterHeading").textContent =
         monthLabel(month) + " " + year + " (" + sheetTitle + ") — " + filteredRows.length + " staff";
 
-      // Compute daily counts across ALL staff
       const amCnt = Array(numDays + 1).fill(0);
       const pmCnt = Array(numDays + 1).fill(0);
       const ndCnt = Array(numDays + 1).fill(0);
@@ -1156,9 +1262,406 @@ def render_dashboard_html(
     btnFtoWrite.addEventListener("click", () => runFtoImport(false));
     searchStaff.addEventListener("input", renderRosterTable);
 
-    // Load any existing saved tab on initial open (no roster changes)
     loadSavedTab(true);
   </script>
+</body>
+</html>
+"""
+
+
+def render_guide_html(sheet_id: str = "") -> str:
+    """Render the plain-English, mobile-friendly Nurse Tutorial page (/guide)."""
+    sheet_btn = _sheet_button_html(sheet_id)
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>How to Use — Ward 62 Nurse Roster Planner</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <style>
+{_SHARED_BASE_CSS}
+
+    .guide-shell {{
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 24px 20px 56px;
+    }}
+
+    .hero {{
+      background: linear-gradient(135deg, #0f766e, #0d9488);
+      color: #ffffff;
+      border-radius: 16px;
+      padding: 24px 26px;
+      margin-bottom: 20px;
+      box-shadow: 0 10px 24px rgba(15, 118, 110, 0.2);
+    }}
+
+    .hero h2 {{
+      margin: 0 0 8px;
+      font-size: 1.35rem;
+      letter-spacing: -0.02em;
+    }}
+
+    .hero p {{
+      margin: 0;
+      font-size: 0.94rem;
+      line-height: 1.55;
+      color: rgba(255, 255, 255, 0.92);
+    }}
+
+    .section-title {{
+      margin: 26px 0 12px;
+      font-size: 1.08rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }}
+
+    .steps-grid {{
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }}
+
+    @media (max-width: 820px) {{
+      .steps-grid {{ grid-template-columns: 1fr; }}
+    }}
+
+    .step-card {{
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: var(--shadow-sm);
+    }}
+
+    .step-num {{
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      background: #f0fdfa;
+      color: var(--primary);
+      border: 1px solid #99f6e4;
+      display: inline-grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 0.9rem;
+      margin-bottom: 10px;
+    }}
+
+    .step-card h3 {{
+      margin: 0 0 8px;
+      font-size: 0.96rem;
+    }}
+
+    .step-card ol, .step-card ul {{
+      margin: 0;
+      padding-left: 18px;
+      font-size: 0.85rem;
+      line-height: 1.6;
+      color: var(--text-muted);
+    }}
+
+    .step-card li {{ margin-bottom: 6px; }}
+    .step-card strong {{ color: var(--text); }}
+
+    .shift-list {{
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }}
+
+    @media (max-width: 640px) {{
+      .guide-shell {{ padding: 14px 12px 44px; }}
+      .hero {{ padding: 18px; }}
+      .hero h2 {{ font-size: 1.15rem; }}
+      .shift-list {{ grid-template-columns: 1fr; }}
+    }}
+
+    .shift-item {{
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: 11px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+    }}
+
+    .shift-item .badge {{
+      min-width: 64px;
+      padding: 5px 8px;
+      font-size: 0.76rem;
+      flex-shrink: 0;
+    }}
+
+    .shift-item strong {{ display: block; font-size: 0.86rem; color: var(--text); }}
+    .shift-item span {{ display: block; font-size: 0.8rem; color: var(--text-muted); margin-top: 2px; line-height: 1.45; }}
+
+    .rules-grid {{
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }}
+
+    @media (max-width: 720px) {{
+      .rules-grid {{ grid-template-columns: 1fr; }}
+    }}
+
+    .rule-box {{
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 15px 16px;
+      box-shadow: var(--shadow-sm);
+    }}
+
+    .rule-box h4 {{
+      margin: 0 0 8px;
+      font-size: 0.9rem;
+      color: var(--primary);
+    }}
+
+    .rule-box ul {{
+      margin: 0;
+      padding-left: 18px;
+      font-size: 0.84rem;
+      line-height: 1.6;
+      color: var(--text-muted);
+    }}
+
+    .rule-box strong {{ color: var(--text); }}
+
+    details.faq {{
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 13px 16px;
+      margin-bottom: 10px;
+      box-shadow: var(--shadow-sm);
+    }}
+
+    details.faq summary {{
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.88rem;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }}
+
+    details.faq summary::-webkit-details-marker {{ display: none; }}
+    details.faq summary::after {{
+      content: "+";
+      font-size: 1.15rem;
+      color: var(--primary);
+      font-weight: 700;
+      flex-shrink: 0;
+    }}
+    details.faq[open] summary::after {{ content: "−"; }}
+
+    details.faq p {{
+      margin: 10px 0 0;
+      font-size: 0.85rem;
+      line-height: 1.6;
+      color: var(--text-muted);
+    }}
+
+    .footer-cta {{
+      margin-top: 24px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: center;
+    }}
+  </style>
+</head>
+<body>
+  <div class="guide-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
+          </svg>
+        </div>
+        <div>
+          <h1>How to Use the Roster Planner</h1>
+          <p>Quick step-by-step guide for Ward 62 nurses</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <a class="btn btn-primary" href="/">&larr; Back to Roster Planner</a>
+        {sheet_btn}
+      </div>
+    </header>
+
+    <section class="hero">
+      <h2>Create a full monthly ward roster in 3 simple steps</h2>
+      <p>
+        This website connects directly to Ward 62's <strong>staff_roster</strong> Google Sheet.
+        You can safely preview drafts on screen as many times as you like — nothing in Google Sheets changes until you click <strong>Create &amp; Save Roster</strong>.
+      </p>
+    </section>
+
+    <h3 class="section-title">Step-by-Step Walkthrough</h3>
+    <section class="steps-grid">
+      <div class="step-card">
+        <div class="step-num">1</div>
+        <h3>Add Staff Requests (Optional)</h3>
+        <ol>
+          <li>Export the monthly Staff Request Excel file from <strong>FTO</strong>.</li>
+          <li>On the main page, tap <strong>Browse</strong> (or drag the Excel file into the box).</li>
+          <li>Tap <strong>Check File First</strong> to review matched staff and leave days.</li>
+          <li>Tap <strong>Upload to Requests Sheet</strong> to save everyone's requests into Google Sheets.</li>
+        </ol>
+      </div>
+
+      <div class="step-card">
+        <div class="step-num">2</div>
+        <h3>Preview a Draft First</h3>
+        <ol>
+          <li>Pick the <strong>Month</strong> and <strong>Year</strong> you want to schedule.</li>
+          <li>Tap <strong>Preview Draft</strong> and wait about <strong>15–35 seconds</strong>.</li>
+          <li>Check the top summary cards, the green ticks under <strong>Ward Rules Check</strong>, and the daily Morning / Afternoon / Night totals at the bottom of the table.</li>
+          <li>Use the search box to inspect any nurse's schedule.</li>
+        </ol>
+      </div>
+
+      <div class="step-card">
+        <div class="step-num">3</div>
+        <h3>Save to Google Sheets</h3>
+        <ol>
+          <li>When the draft looks good, tap <strong>Create &amp; Save Roster</strong>.</li>
+          <li>Wait for the green confirmation banner.</li>
+          <li>Tap <strong>Open Google Sheet</strong> to find the new monthly tab (for example, <strong>Roster_2027_01</strong>).</li>
+          <li>Later on, you can return anytime and tap <strong>View Saved Roster</strong> to view that month right away.</li>
+        </ol>
+      </div>
+    </section>
+
+    <h3 class="section-title">Shift Colour Legend</h3>
+    <section class="card">
+      <div class="shift-list">
+        <div class="shift-item">
+          <span class="badge b-am">A5 / A8</span>
+          <div>
+            <strong>Morning Shift (AM)</strong>
+            <span>A5 (7am–3pm) and A8 (7am–4pm). A1 and A10 are only assigned when specifically requested.</span>
+          </div>
+        </div>
+        <div class="shift-item">
+          <span class="badge b-pm">P2 / P7</span>
+          <div>
+            <strong>Afternoon Shift (PM)</strong>
+            <span>P2 (12pm–9pm) and P7 (1pm–9pm).</span>
+          </div>
+        </div>
+        <div class="shift-item">
+          <span class="badge b-nd">NL12</span>
+          <div>
+            <strong>Night Shift (ND)</strong>
+            <span>8pm–8am, always scheduled as 2 consecutive nights.</span>
+          </div>
+        </div>
+        <div class="shift-item">
+          <span class="badge b-sd">SD</span>
+          <div>
+            <strong>Sleep Day</strong>
+            <span>Automatically placed the day right after a 2-night block.</span>
+          </div>
+        </div>
+        <div class="shift-item">
+          <span class="badge b-off">OFF</span>
+          <div>
+            <strong>Day Off / Rest Day (DO / RD)</strong>
+            <span>Placed after Sleep Day and on weekly rest days &amp; weekends off.</span>
+          </div>
+        </div>
+        <div class="shift-item">
+          <span class="badge b-leave">AL2 / TL</span>
+          <div>
+            <strong>Leave, Training &amp; Public Holiday</strong>
+            <span>Includes AL2, ML2, TL, TL2, CCL2, and PH (8h paid each; locked in first and excluded from ward shift headcount).</span>
+          </div>
+        </div>
+        <div class="shift-item">
+          <span class="badge b-z">Z</span>
+          <div>
+            <strong>Unavailable / Attached Out</strong>
+            <span>Counts as 0 hours; nurse is excluded from ward duties on those days.</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <h3 class="section-title">Ward Rules Checked Automatically</h3>
+    <section class="rules-grid">
+      <div class="rule-box">
+        <h4>Daily Staffing &amp; Skill Mix</h4>
+        <ul>
+          <li><strong>Morning (AM):</strong> at least 6 staff (min 3 RN).</li>
+          <li><strong>Afternoon (PM):</strong> at least 6 staff (min 3 RN).</li>
+          <li><strong>Night (ND):</strong> 4–5 staff, aiming for 5 (min 3 RN).</li>
+          <li>Every shift has at least 1 <strong>SSN+</strong>, <strong>Chinese-speaking</strong>, <strong>Paeds-enabled</strong>, <strong>PICC</strong>, and <strong>HLIP</strong> nurse.</li>
+        </ul>
+      </div>
+      <div class="rule-box">
+        <h4>Rest, Recovery &amp; Hours</h4>
+        <ul>
+          <li>Every night block is <strong>2 nights &rarr; SD &rarr; OFF &rarr; PM shift</strong> (max 3 cycles/month).</li>
+          <li>No night shift immediately after Annual or Maternity Leave.</li>
+          <li>No PM shift followed by a Morning shift the next day.</li>
+          <li>At least <strong>2 days off/week</strong>, <strong>2 full weekends off/month</strong>, max <strong>6 work days in a row</strong>, and max <strong>160h</strong> (128h for Jan).</li>
+        </ul>
+      </div>
+      <div class="rule-box">
+        <h4>Individual Staff Arrangements</h4>
+        <ul>
+          <li><strong>Komalatha:</strong> Morning &amp; Night shifts only (no PM).</li>
+          <li><strong>Wei Loon:</strong> Max 3 PM shifts and 1 night cycle (can do 2 only if strictly needed).</li>
+          <li><strong>Jan:</strong> Fixed off Fri/Sat/Sun (Fri may be Sleep Day); max 128h.</li>
+          <li><strong>Babylyn:</strong> Max 2 night cycles. <strong>Christina:</strong> No PM on weekends.</li>
+          <li><strong>Louise &amp; Nabillah:</strong> Paired with Alicia (or another Clinical Instructor) &ge; 3 days/week.</li>
+        </ul>
+      </div>
+      <div class="rule-box">
+        <h4>Updating Staff or Ward Numbers</h4>
+        <ul>
+          <li>Open Google Sheets &rarr; edit the <strong>Staff List</strong> tab when nurses join, leave, or change skills/hours.</li>
+          <li>Leave <strong>Hours per month</strong> blank for standard 160h (type <code>128</code> for part-time).</li>
+          <li>Edit the <strong>Config</strong> tab to adjust monthly hour targets or minimum shift counts.</li>
+        </ul>
+      </div>
+    </section>
+
+    <h3 class="section-title">Common Questions</h3>
+    <details class="faq">
+      <summary>Does clicking "Preview Draft" change anything in Google Sheets?</summary>
+      <p>No! <strong>Preview Draft</strong> only shows a draft roster on your screen so you can inspect it safely. Google Sheets is only updated when you click <strong>Create &amp; Save Roster</strong> (or <strong>Upload to Requests Sheet</strong> for FTO uploads).</p>
+    </details>
+    <details class="faq">
+      <summary>Why does creating a roster take around 15–35 seconds?</summary>
+      <p>The planner checks thousands of combinations across all 42 nurses, 31 days, skill mix, rest rules, and individual requests to find a balanced, fair roster.</p>
+    </details>
+    <details class="faq">
+      <summary>What if an FTO upload says a nurse is "Not on Ward 62 list"?</summary>
+      <p>If someone in the FTO export (for example, a nurse attached elsewhere) is not listed on the <strong>Staff List</strong> tab in Google Sheets, the uploader safely skips them and shows their name so you know. Minor spelling differences (like missing middle names) are matched automatically.</p>
+    </details>
+    <details class="faq">
+      <summary>What if a yellow "adjusted slightly" pill appears under Ward Rules Check?</summary>
+      <p>In a very busy month with lots of overlapping leave, it can be mathematically impossible to meet every single preference at once. Instead of failing, the planner keeps all core ward safety rules intact, makes the smallest possible adjustment to one lower-priority rule, and tells you exactly what was adjusted.</p>
+    </details>
+
+    <div class="footer-cta">
+      <a class="btn btn-primary" href="/">&larr; Go to Roster Planner</a>
+      {sheet_btn}
+    </div>
+  </div>
 </body>
 </html>
 """
