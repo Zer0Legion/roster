@@ -634,21 +634,64 @@ def render_dashboard_html(
       background-color: #f0fdfa;
     }}
 
+    .roster-table tfoot tr {{
+      height: 30px;
+    }}
+
     .roster-table tfoot td {{
       position: sticky;
-      bottom: 0;
+      z-index: 3;
+      height: 30px;
+      padding: 0 5px;
+      line-height: 30px;
       background: #f8fafc;
       font-family: "JetBrains Mono", monospace;
       font-weight: 700;
       font-size: 0.74rem;
       border-top: 1px solid var(--border);
+      border-bottom: none;
+    }}
+
+    .roster-table tfoot tr.sum-am td {{
+      bottom: 60px;
+      border-top: 2px solid var(--border-strong);
+      box-shadow: 0 -3px 8px rgba(15, 23, 42, 0.06);
+    }}
+
+    .roster-table tfoot tr.sum-pm td {{
+      bottom: 30px;
+    }}
+
+    .roster-table tfoot tr.sum-nd td {{
+      bottom: 0;
     }}
 
     .roster-table tfoot td.col-name {{
+      z-index: 5;
       font-family: "Inter", sans-serif;
       background: #f8fafc;
-      color: var(--text-muted);
+      color: var(--text);
+      padding: 0 14px;
     }}
+
+    .roster-table tfoot td.col-hrs {{
+      z-index: 5;
+      background: #f8fafc;
+      padding: 0 12px;
+    }}
+
+    .sum-dot {{
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-right: 7px;
+      vertical-align: middle;
+    }}
+
+    .sum-dot-am {{ background: var(--sky); }}
+    .sum-dot-pm {{ background: var(--amber); }}
+    .sum-dot-nd {{ background: var(--indigo); }}
 
     .day-num {{ display: block; font-size: 0.82rem; font-weight: 700; color: var(--text); }}
     .day-dow {{ display: block; font-size: 0.66rem; font-weight: 500; opacity: 0.85; }}
@@ -721,10 +764,18 @@ def render_dashboard_html(
         padding: 6px 8px;
         font-size: 0.74rem;
       }}
-      .roster-table th.col-hrs,
-      .roster-table td.col-hrs {{
+      .roster-table thead th.col-hrs,
+      .roster-table tbody td.col-hrs {{
         position: static;
         padding: 6px 8px;
+      }}
+      .roster-table tfoot td.col-name {{
+        padding: 0 8px;
+      }}
+      .roster-table tfoot td.col-hrs {{
+        right: auto;
+        z-index: 3;
+        padding: 0 8px;
       }}
       .badge {{ min-width: 34px; padding: 3px 4px; font-size: 0.7rem; }}
     }}
@@ -1079,8 +1130,8 @@ def render_dashboard_html(
         bodyHtml += '<td class="col-hrs">' + escapeHtml(r.total_hours) + "h</td></tr>";
       }}
 
-      function summaryRow(label, arr, okFn) {{
-        let tr = '<tr><td class="col-name">' + label + "</td>";
+      function summaryRow(rowClass, dotClass, label, arr, okFn) {{
+        let tr = '<tr class="' + rowClass + '"><td class="col-name"><span class="sum-dot ' + dotClass + '"></span>' + label + "</td>";
         for (let d = 1; d <= numDays; d++) {{
           const v = arr[d];
           tr += '<td class="' + (okFn(v) ? "cnt-ok" : "cnt-bad") + '">' + v + "</td>";
@@ -1090,9 +1141,9 @@ def render_dashboard_html(
       }}
 
       const footHtml =
-        summaryRow("Morning (AM)", amCnt, (v) => v >= 6) +
-        summaryRow("Afternoon (PM)", pmCnt, (v) => v >= 6) +
-        summaryRow("Night (ND)", ndCnt, (v) => v >= 4 && v <= 5);
+        summaryRow("sum-am", "sum-dot-am", "Morning (AM)", amCnt, (v) => v >= 6) +
+        summaryRow("sum-pm", "sum-dot-pm", "Afternoon (PM)", pmCnt, (v) => v >= 6) +
+        summaryRow("sum-nd", "sum-dot-nd", "Night (ND)", ndCnt, (v) => v >= 4 && v <= 5);
 
       rosterContainer.innerHTML =
         '<div class="table-wrap"><table class="roster-table">' +
