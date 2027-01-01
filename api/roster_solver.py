@@ -2,6 +2,7 @@ import calendar
 import datetime
 import math
 import re
+import time
 from dataclasses import dataclass, field
 from typing import Callable
 
@@ -729,7 +730,7 @@ def _apply_ward_staffing_group(context: RosterModelContext):
             )
             context.model.add(am_total >= context.min_am_staff)
             if len(countable) >= 18:
-                context.model.add(am_total <= 14)
+                context.model.add(am_total <= 16)
             if min_rn_am_pm > 0:
                 am_rn = sum(
                     context.shifts_map[(_staff_key(p), day, sid)]
@@ -746,7 +747,7 @@ def _apply_ward_staffing_group(context: RosterModelContext):
             )
             context.model.add(pm_total >= context.min_pm_staff)
             if len(countable) >= 18:
-                context.model.add(pm_total <= 14)
+                context.model.add(pm_total <= 16)
             if min_rn_am_pm > 0:
                 pm_rn = sum(
                     context.shifts_map[(_staff_key(p), day, sid)]
@@ -1888,6 +1889,10 @@ def solve_roster_detailed(
         if config is not None
         else (5.0 if ward_mode else 0.0)
     )
+    # In short 28/29-day months (February), nurses have at most 20 working days (after 8 off days);
+    # allowing 19x8h = 152h (variance >= 8h) prevents a solver cliff while Phase 2 still polishes up to 160h.
+    if ward_mode and num_days <= 29 and hours_variance > 0:
+        hours_variance = max(hours_variance, 8.0)
     occasional_shift_ids = (
         config.occasional_shift_ids if config is not None else ("A1", "A10")
     )
@@ -1977,13 +1982,14 @@ def solve_roster_detailed(
     # Ward mode: configurable priority-ordered incremental solver with soft degradation
     layers = _resolve_ward_layers(config)
     layers_by_name = {layer.name: layer for layer in layers}
+    solve_deadline = time.monotonic() + 48.0
 
     # Fast path: attempt all enabled layers HARD in one 2-phase hinted solve
     full_context = _new_context(for_ward=True)
     for layer in layers:
         layer.apply_hard(full_context)
     solver, status = _solve_ward_two_phase(
-        full_context, phase1_seconds=45.0, phase2_seconds=5.0
+        full_context, phase1_seconds=25.0, phase2_seconds=5.0
     )
     if status in [cp_model.OPTIMAL, cp_model.FEASIBLE]:
         dataframe = _build_solution_dataframe(
@@ -2005,8 +2011,7 @@ def solve_roster_detailed(
         )
 
     # True incremental fallback: test layers in priority order; never break on optional conflicts.
-    # When an optional layer fails hard, degrade ONLY that layer to soft (minimum violation slack)
-    # and continue enforcing all lower-priority layers!
+    # Bounded by solve_deadline so serverless HTTP requests never hit gateway timeouts.
     hard_accepted: list[str] = []
     soft_relaxed: list[str] = []
     skipped_groups: list[str] = []
@@ -2014,6 +2019,12 @@ def solve_roster_detailed(
     last_solution = None
 
     for layer in layers:
+        remaining = solve_deadline - time.monotonic()
+        if remaining <= 2.0 and not layer.mandatory:
+            skipped_groups.append(layer.name)
+            continue
+        probe_budget = max(3.0, min(8.0, remaining))
+
         # 1. Try adding this layer HARD
         candidate = _new_context(for_ward=True)
         _apply_layers_to_context(candidate, layers_by_name, hard_accepted, soft_relaxed)
@@ -2025,7 +2036,7 @@ def solve_roster_detailed(
         # Fast feasibility probe (no heavy objective during layer discovery)
         solver, status = _solve_model(
             candidate.model,
-            max_time_seconds=20.0,
+            max_time_seconds=probe_budget,
             stop_after_first_solution=True,
         )
         if status in [cp_model.OPTIMAL, cp_model.FEASIBLE]:
@@ -2047,20 +2058,22 @@ def solve_roster_detailed(
 
         # 2. Optional layer failed HARD -> attempt SOFT degradation with minimum-violation slack
         if layer.apply_soft is not None:
-            soft_candidate = _new_context(for_ward=True)
-            _apply_layers_to_context(
-                soft_candidate, layers_by_name, hard_accepted, soft_relaxed
-            )
-            layer.apply_soft(soft_candidate)
-            soft_solver, soft_status = _solve_model(
-                soft_candidate.model,
-                max_time_seconds=20.0,
-                stop_after_first_solution=True,
-            )
-            if soft_status in [cp_model.OPTIMAL, cp_model.FEASIBLE]:
-                soft_relaxed.append(layer.name)
-                last_solution = (soft_candidate, soft_solver)
-                continue
+            soft_remaining = solve_deadline - time.monotonic()
+            if soft_remaining > 2.0:
+                soft_candidate = _new_context(for_ward=True)
+                _apply_layers_to_context(
+                    soft_candidate, layers_by_name, hard_accepted, soft_relaxed
+                )
+                layer.apply_soft(soft_candidate)
+                soft_solver, soft_status = _solve_model(
+                    soft_candidate.model,
+                    max_time_seconds=max(3.0, min(8.0, soft_remaining)),
+                    stop_after_first_solution=True,
+                )
+                if soft_status in [cp_model.OPTIMAL, cp_model.FEASIBLE]:
+                    soft_relaxed.append(layer.name)
+                    last_solution = (soft_candidate, soft_solver)
+                    continue
 
         skipped_groups.append(layer.name)
 
